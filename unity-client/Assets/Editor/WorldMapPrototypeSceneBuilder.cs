@@ -77,7 +77,7 @@ namespace RealmsOfAether.Editor
             var immortalApi = hud.AddComponent<ImmortalApiClient>();
             var serverRenderer = hud.AddComponent<WorldMapRuntimeRenderer>();
             var marchToken = CreatePrimitive("Server March Token", PrimitiveType.Capsule,
-                Vector3.up * 0.6f, new Vector3(0.55f, 0.65f, 0.55f), resource);
+                Vector3.up * 0.6f, new Vector3(0.55f, 0.65f, 0.55f), resource, null);
             var marchAnimator = marchToken.AddComponent<MarchJourneyAnimator>();
             var marchBinding = hud.AddComponent<WorldMapMarchBinding>();
             var accountHud = hud.AddComponent<AccountPrototypeHud>();
