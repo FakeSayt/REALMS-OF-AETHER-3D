@@ -51,6 +51,8 @@ using (var bootstrapScope = app.Services.CreateScope())
 }
 
 app.UseExceptionHandler();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseMiddleware<SessionAuthenticationMiddleware>();
@@ -593,7 +595,7 @@ adminRoutes.MapGet("/me", async (HttpContext context, AdminService admins, Cance
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
     if (account is null) return Results.Unauthorized();
     var roles = await admins.GetRolesAsync(account.AccountId, ct);
-    if (roles.Count == 0) return Results.Forbid();
+    if (roles.Count == 0) return Results.StatusCode(StatusCodes.Status403Forbidden);
     return Results.Ok(new { account.AccountId, account.Email, roles });
 });
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
@@ -602,7 +604,7 @@ adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminServic
     if (account is null) return Results.Unauthorized();
     if (!await admins.HasRoleAsync(account.AccountId, "owner", ct)
         && !await admins.HasRoleAsync(account.AccountId, "administrator", ct))
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     return Results.Ok(await admins.GetAuditAsync(limit ?? 50, ct));
 });
 
