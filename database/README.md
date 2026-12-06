@@ -30,6 +30,7 @@ Current migrations:
 22. 0022_immortal_experience_ledger.sql — adds exact-once battle XP grants per report, character and participating Immortal.
 23. 0023_admin_rbac_and_chat.sql — admin roles, append-only audit log and realm chat.
 24. 0024_item_inventory_and_ledger.sql — item definitions, starter item catalog, per-character inventory and item transaction ledger.
+25. 0025_troop_inventory_ledger.sql — idempotent audit ledger for admin troop grants and future reward sources.
 25. 0025_troop_inventory_ledger.sql — immutable/idempotent troop inventory transaction ledger for admin grants and future reward sources.
 
 Migrations 0001–0025 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
