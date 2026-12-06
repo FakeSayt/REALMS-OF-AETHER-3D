@@ -9,9 +9,12 @@ Last updated: 2026-12-06
 - [x] Add architecture and development conventions
 - [x] Add .NET 10 backend solution structure
 - [x] Add initial ASP.NET Core health endpoint
-- [x] Add core resource value object and unit test cases
+- [x] Add core resource value objects and unit test cases
+- [x] Add first PostgreSQL migrations for accounts, characters, resources, castle buildings, and construction queues
+- [x] Add initial building upgrade quote calculator and test cases
 - [ ] Run .NET restore/build/test in a real development environment
-- [ ] Add PostgreSQL connection and first migrations
+- [ ] Execute migrations against a disposable PostgreSQL database
+- [ ] Add PostgreSQL connection and persistence layer
 - [ ] Add Unity client project and first playable scene
 - [ ] Add CI pipeline
 
@@ -53,13 +56,17 @@ Committed to the repository:
 - Technical architecture and first-playable vertical-slice plan
 - .NET 10 solution with API, Core, and Tests projects
 - ASP.NET Core root and health endpoints
-- Initial immutable resource wallet domain model
-- Unit test cases for wallet invariants
+- Immutable resource wallet and resource cost domain models
+- Building upgrade quote calculator
+- Unit test cases for resource wallet and building upgrade rules
+- PostgreSQL migration for accounts, realms, external identities, character slots, resource balances, and resource ledger
+- PostgreSQL migration for 20 fixed castle buildings, three construction queue slots, upgrade history, and Warehouse offline storage caps
 
 Not yet verified:
 - No build, package restore, or test run has been executed in this environment.
-- No PostgreSQL migration or live database exists yet.
+- SQL migrations have been committed but not executed against PostgreSQL.
 - No Unity project, playable scene, website, or deployed server has been created yet.
+- API does not yet persist game state to a database.
 
 The remaining game systems above are design requirements, not completed features. A system is only complete after source, tests, and integration are present and verified.
 
