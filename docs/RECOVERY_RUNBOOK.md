@@ -104,6 +104,13 @@ Apply in ascending order to a new disposable/local DB:
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
+### Local Windows playtest helpers
+- `docker-compose.playtest.yml` starts an isolated PostgreSQL 17 database on localhost and applies `database/migrations/*.sql` on first initialization of its named volume.
+- `scripts/Start-Local-Playtest.ps1` starts the database and runs the API on `http://localhost:5000` using the local development connection string. Requires Docker Desktop and .NET 10 SDK.
+- `scripts/Build-Windows-Playtest.ps1` finds a Unity Editor installation (or accepts `-UnityEditorPath`), invokes `RealmsOfAether.Editor.WorldMapPrototypeSceneBuilder.BuildWindowsPlaytest`, and expects `unity-client/Builds/Windows/REALMS_OF_AETHER_3D.exe`.
+- Unity baseline is 6000.0.0f1; Windows Build Support and an activated Editor license are required. The scripts are committed but have not yet been executed/validated here. Do not claim a playable Windows build exists until the script succeeds and the game is tested.
+- Detailed steps: `docs/PLAYTEST_GUIDE.md` and `scripts/README.md`.
+
 ### Unity
 - Project: unity-client/
 - ProjectVersion.txt: Unity 6000.0.0f1
