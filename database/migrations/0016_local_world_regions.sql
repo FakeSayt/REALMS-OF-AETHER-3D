@@ -40,9 +40,14 @@ BEGIN
     VALUES
         (NEW.realm_id, 'monster', 'Shadow Wolf Pack', spawn_q + 3, spawn_r + 2, 1),
         (NEW.realm_id, 'monster', 'Fire Golem', spawn_q - 4, spawn_r + 3, 3),
-        (NEW.realm_id, 'resource_node', 'Food Grove', spawn_q + 2, spawn_r - 3, 1),
-        (NEW.realm_id, 'resource_node', 'Ancient Sawmill', spawn_q - 5, spawn_r - 2, 1),
         (NEW.realm_id, 'ruin', 'Forgotten Ruins', spawn_q - 8, spawn_r + 6, 2)
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO world_objects
+        (realm_id, object_type, display_name, q, r, level, resource_type, resource_amount)
+    VALUES
+        (NEW.realm_id, 'resource_node', 'Food Grove', spawn_q + 2, spawn_r - 3, 1, 'food', 50000),
+        (NEW.realm_id, 'resource_node', 'Ancient Sawmill', spawn_q - 5, spawn_r - 2, 1, 'wood', 50000)
     ON CONFLICT DO NOTHING;
 
     RETURN NEW;
@@ -71,13 +76,16 @@ UNION ALL
 SELECT p.realm_id, 'monster', 'Fire Golem', p.q - 4, p.r + 3, 3
   FROM character_world_positions p
 UNION ALL
-SELECT p.realm_id, 'resource_node', 'Food Grove', p.q + 2, p.r - 3, 1
-  FROM character_world_positions p
-UNION ALL
-SELECT p.realm_id, 'resource_node', 'Ancient Sawmill', p.q - 5, p.r - 2, 1
-  FROM character_world_positions p
-UNION ALL
 SELECT p.realm_id, 'ruin', 'Forgotten Ruins', p.q - 8, p.r + 6, 2
+  FROM character_world_positions p
+ON CONFLICT DO NOTHING;
+
+INSERT INTO world_objects
+    (realm_id, object_type, display_name, q, r, level, resource_type, resource_amount)
+SELECT p.realm_id, 'resource_node', 'Food Grove', p.q + 2, p.r - 3, 1, 'food', 50000
+  FROM character_world_positions p
+UNION ALL
+SELECT p.realm_id, 'resource_node', 'Ancient Sawmill', p.q - 5, p.r - 2, 1, 'wood', 50000
   FROM character_world_positions p
 ON CONFLICT DO NOTHING;
 
