@@ -36,10 +36,11 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.NotNull(arrived);
         Assert.Equal("at_target", arrived.State);
 
-        var before = await ReadResourceBalanceAsync(dataSource, characterId, "food");
+        var resourceType = await ReadJourneyResourceTypeAsync(dataSource, dispatched.JourneyId);
+        var before = await ReadResourceBalanceAsync(dataSource, characterId, resourceType);
         var firstGather = await service.GatherAsync(accountId, characterId, marchId);
         var secondGather = await service.GatherAsync(accountId, characterId, marchId);
-        var after = await ReadResourceBalanceAsync(dataSource, characterId, "food");
+        var after = await ReadResourceBalanceAsync(dataSource, characterId, resourceType);
 
         Assert.Equal(firstGather, secondGather);
         Assert.Equal(5000, firstGather.Amount);
@@ -187,6 +188,21 @@ public sealed class WorldMapServiceIntegrationTests
             """, connection);
         command.Parameters.AddWithValue("journey_id", journeyId);
         Assert.Equal(1, await command.ExecuteNonQueryAsync());
+    }
+
+    private static async Task<string> ReadJourneyResourceTypeAsync(
+        NpgsqlDataSource dataSource, Guid journeyId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT o.resource_type
+              FROM march_journeys j
+              JOIN world_objects o ON o.id = j.target_object_id
+             WHERE j.id = @journey_id;
+            """, connection);
+        command.Parameters.AddWithValue("journey_id", journeyId);
+        return (string)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Journey resource type is missing."));
     }
 
     private static async Task<long> ReadResourceBalanceAsync(
