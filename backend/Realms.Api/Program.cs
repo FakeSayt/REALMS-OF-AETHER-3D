@@ -62,7 +62,8 @@ app.Use(async (context, next) =>
     var requestPath = context.Request.Path;
     if (requestPath.StartsWithSegments("/api/v1")
         && !requestPath.StartsWithSegments("/api/v1/admin")
-        && !requestPath.StartsWithSegments("/api/v1/auth"))
+        && !requestPath.StartsWithSegments("/api/v1/auth/login")
+        && !requestPath.StartsWithSegments("/api/v1/auth/logout"))
     {
         var admins = context.RequestServices.GetRequiredService<AdminService>();
         var maintenance = await admins.GetMaintenanceStateAsync(context.RequestAborted);
