@@ -50,9 +50,15 @@ namespace RealmsOfAether.Client
     }
 
     [Serializable]
-    internal sealed class JsonArrayEnvelope<T>
+    internal sealed class RealmArrayEnvelope
     {
-        public T[] items;
+        public RealmDto[] items;
+    }
+
+    [Serializable]
+    internal sealed class CharacterArrayEnvelope
+    {
+        public CharacterDto[] items;
     }
 
     /// <summary>
@@ -100,7 +106,7 @@ namespace RealmsOfAether.Client
             Send("GET", "/api/v1/realms", null, false, request =>
             {
                 var json = request.downloadHandler.text;
-                var wrapped = JsonUtility.FromJson<JsonArrayEnvelope<RealmDto>>("{\"items\":" + json + "}");
+                var wrapped = JsonUtility.FromJson<RealmArrayEnvelope>("{\"items\":" + json + "}");
                 RealmsLoaded?.Invoke(wrapped != null && wrapped.items != null ? wrapped.items : new RealmDto[0]);
             });
         }
@@ -111,7 +117,7 @@ namespace RealmsOfAether.Client
             Send("GET", "/api/v1/characters/", null, true, request =>
             {
                 var json = request.downloadHandler.text;
-                var wrapped = JsonUtility.FromJson<JsonArrayEnvelope<CharacterDto>>("{\"items\":" + json + "}");
+                var wrapped = JsonUtility.FromJson<CharacterArrayEnvelope>("{\"items\":" + json + "}");
                 CharactersLoaded?.Invoke(wrapped != null && wrapped.items != null ? wrapped.items : new CharacterDto[0]);
             });
         }
