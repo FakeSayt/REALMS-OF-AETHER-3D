@@ -108,6 +108,44 @@ BEGIN
     IF row_count <> 0 THEN
         RAISE EXCEPTION 'New character unexpectedly has active construction';
     END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_world_positions
+     WHERE character_id = test_character;
+    IF row_count <> 1 THEN
+        RAISE EXCEPTION 'Expected one initialized world position, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM world_objects
+     WHERE owner_character_id = test_character AND object_type = 'castle';
+    IF row_count <> 1 THEN
+        RAISE EXCEPTION 'Expected one initialized world castle, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM world_tiles t
+      JOIN character_world_positions p
+        ON p.realm_id = t.realm_id AND p.q = t.q AND p.r = t.r
+     WHERE p.character_id = test_character;
+    IF row_count <> 1 THEN
+        RAISE EXCEPTION 'Expected the castle spawn tile to exist, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM world_objects
+     WHERE realm_id = (SELECT realm_id FROM player_characters WHERE id = test_character)
+       AND object_type IN ('monster', 'resource_node', 'ruin');
+    IF row_count < 7 THEN
+        RAISE EXCEPTION 'Expected seeded PvE and resource map objects, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM march_journeys
+     WHERE character_id = test_character;
+    IF row_count <> 0 THEN
+        RAISE EXCEPTION 'New character unexpectedly has an active March journey';
+    END IF;
 END;
 $$;
 
