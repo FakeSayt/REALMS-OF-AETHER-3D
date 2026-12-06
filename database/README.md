@@ -12,6 +12,8 @@ Current migrations:
 4. 0004_immortals_dragons_marches.sql — Immortal and dragon definitions/ownership, five March slots per character, five Immortal positions per March, and garrison ownership.
 5. 0005_account_sessions.sql — revocable bearer sessions; only SHA-256 token hashes are persisted.
 6. 0006_initial_realm.sql — seeds the first open realm, Aether Realm 001, for the first playable environment.
+7. 0007_economy_production_state.sql — persists offline production cursors and fractional resource accrual.
+8. 0008_character_starting_resources.sql — grants and records the initial resource pack for new and existing characters.
 
 These migrations have been committed but have not yet been executed against a PostgreSQL instance. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
