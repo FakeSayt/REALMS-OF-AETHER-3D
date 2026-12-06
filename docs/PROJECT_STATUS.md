@@ -12,6 +12,8 @@ Last updated: 2026-12-06
 - [x] Add core resource value objects and unit test cases
 - [x] Add PostgreSQL migrations 0001–0010 for accounts, characters, resources, castle, troop training, Immortals, dragons, Marches, bearer sessions, and production
 - [x] Add building upgrade and troop training quote calculators with test cases
+- [x] Add transactional troop training service with resource debits, one active queue, barracks unlock checks, research speed bonuses, completion history, and idempotency
+- [x] Add authenticated troop training state/start API routes
 - [x] Add March formation validator and test cases
 - [x] Add Unity 6 project skeleton, camera controller, HUD, and castle scene generator
 - [x] Add Npgsql infrastructure project and email/password account authentication endpoints
@@ -24,7 +26,8 @@ Last updated: 2026-12-06
 - [x] Pass CI after adding economy production calculations, castle API, and construction service
 - [x] Execute all PostgreSQL migrations 0001–0008 against a disposable PostgreSQL 17 service in GitHub Actions
 - [x] Execute migrations 0001–0009 against PostgreSQL 17 in GitHub Actions
-- [ ] Verify migration 0010 and the latest Academy API changes in GitHub Actions
+- [x] Verify migrations 0001–0010 and character initialization smoke tests in GitHub Actions
+- [ ] Verify troop training service/API build and tests in GitHub Actions
 - [ ] Open the Unity project and generate/save the prototype scene
 
 ## Confirmed game decisions
@@ -87,6 +90,8 @@ Committed to the repository:
 - Academy research calculator and unit tests
 - Twenty research technologies across economy, military, defense, and dragon branches
 - Transactional Academy research service with one parallel queue, prerequisite checks, server-side costs/durations, resource ledger entries, completion history, and idempotent commands
+- Transactional troop training service with one active queue, barracks tier checks, research speed bonuses, server-side resource costs, automatic completion into troop inventory, history, and idempotency
+- Authenticated API routes for viewing troop inventories/training queue and starting troop training
 - Authenticated API routes for viewing research progress and starting research
 - Building upgrade and troop training quote calculators
 - March formation model and validator
@@ -102,6 +107,7 @@ Not yet verified:
 - Google/Steam login, email verification, and password reset are not implemented.
 - GitHub Actions run 47589350792 completed successfully: migrations 0001–0008 executed on PostgreSQL 17, .NET restore and Release build passed, and all automated tests passed. Academy migration 0009 also passed its CI run. New Academy API service and migration 0010 verification are pending.
 - Troop allocation aggregate limits are not yet enforced in an application service.
+- Troop training service and API are committed; the latest .NET build/test run is still pending. The database migrations and expanded character initialization smoke test have passed in the current run.
 - March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
 
 The remaining game systems above are design requirements, not completed features. A system is only complete after source, tests, and integration are present and verified.
