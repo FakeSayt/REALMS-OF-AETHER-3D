@@ -33,12 +33,12 @@ public sealed class MarchBattleService(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         var attacker = await LoadMarchAsync(connection, transaction, attackerCharacterId,
-            attackerMarchId, accountId, true, cancellationToken);
+            attackerMarchId, accountId, cancellationToken);
         if (attacker is null)
             throw new MarchBattleRequestException("attacker_march_not_found", "Attacking March was not found, is not owned by this account, or has not arrived at its destination.");
 
         var defender = await LoadMarchAsync(connection, transaction, defenderCharacterId,
-            defenderMarchId, null, false, cancellationToken);
+            defenderMarchId, null, cancellationToken);
         if (defender is null)
             throw new MarchBattleRequestException("defender_march_not_found", "Defending March was not found or has not arrived at its destination.");
         if (attacker.Header.RealmId != defender.Header.RealmId)
@@ -75,7 +75,7 @@ public sealed class MarchBattleService(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         var existing = await FindMonsterReportAsync(connection, transaction,
-            characterId, monsterObjectId, key, cancellationToken);
+            characterId, marchId, monsterObjectId, key, cancellationToken);
         if (existing is not null)
         {
             await transaction.CommitAsync(cancellationToken);
@@ -86,7 +86,7 @@ public sealed class MarchBattleService(
         }
 
         var attacker = await LoadMarchAsync(connection, transaction, characterId,
-            marchId, accountId, true, cancellationToken);
+            marchId, accountId, cancellationToken);
         if (attacker is null)
             throw new MarchBattleRequestException("attacker_march_not_found",
                 "Attacking March was not found or has not arrived at its destination.");
@@ -154,11 +154,11 @@ public sealed class MarchBattleService(
 
     private static async Task<(Guid ReportId, string Winner)?> FindMonsterReportAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid characterId, Guid monsterObjectId, string idempotencyKey,
+        Guid characterId, Guid marchId, Guid monsterObjectId, string idempotencyKey,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand("""
-            SELECT id, winner_side, target_type, target_id
+            SELECT id, winner_side, target_type, target_id, attacker_march_id
               FROM battle_reports
              WHERE attacker_character_id = @character_id
                AND idempotency_key = @key
@@ -169,7 +169,8 @@ public sealed class MarchBattleService(
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken)) return null;
         if (reader.IsDBNull(2) || reader.GetString(2) != "monster"
-            || reader.IsDBNull(3) || reader.GetString(3) != monsterObjectId.ToString())
+            || reader.IsDBNull(3) || reader.GetString(3) != monsterObjectId.ToString()
+            || reader.IsDBNull(4) || reader.GetGuid(4) != marchId)
             throw new MarchBattleRequestException("idempotency_key_reused",
                 "This idempotency key was already used for a different battle target.");
         return (reader.GetGuid(0), reader.GetString(1));
