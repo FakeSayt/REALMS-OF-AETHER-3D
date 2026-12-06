@@ -57,6 +57,40 @@ app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseMiddleware<SessionAuthenticationMiddleware>();
 
+app.Use(async (context, next) =>
+{
+    var requestPath = context.Request.Path;
+    if (requestPath.StartsWithSegments("/api/v1")
+        && !requestPath.StartsWithSegments("/api/v1/admin")
+        && !requestPath.StartsWithSegments("/api/v1/auth"))
+    {
+        var admins = context.RequestServices.GetRequiredService<AdminService>();
+        var maintenance = await admins.GetMaintenanceStateAsync(context.RequestAborted);
+        if (maintenance.Enabled)
+        {
+            var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+            var isPrivileged = account is not null
+                && (await admins.HasRoleAsync(account.AccountId, "owner", context.RequestAborted)
+                    || await admins.HasRoleAsync(account.AccountId, "administrator", context.RequestAborted));
+            if (!isPrivileged)
+            {
+                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                context.Response.Headers.RetryAfter = "60";
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    error = "maintenance_mode",
+                    message = maintenance.Message,
+                    retryAfterSeconds = 60
+                }, context.RequestAborted);
+                return;
+            }
+        }
+    }
+
+    await next();
+});
+
+
 app.MapGet("/", () => Results.Ok(new
 {
     name = "REALMS OF AETHER 3D API",
@@ -1159,6 +1193,36 @@ adminRoutes.MapPost("/realms/{realmId:guid}/status", async (Guid realmId,
 });
 
 
+
+adminRoutes.MapGet("/maintenance", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetMaintenanceStateAsync(ct));
+});
+
+adminRoutes.MapPost("/maintenance", async (AdminSetMaintenanceRequest request,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SetMaintenanceStateAsync(actor.AccountId,
+            request.Enabled, request.Message, request.Reason, ct));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_maintenance_settings", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/analytics/overview", async (HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -1333,3 +1397,5 @@ internal sealed record AdminSetTroopAllocationRequest(string TroopId, string Ass
 internal sealed record AdminCreateRewardBundleRequest(string Slug, string DisplayName, string Description,
     IReadOnlyList<AdminRewardBundleEntryInput> Entries, string Reason);
 internal sealed record AdminGrantRewardBundleRequest(string IdempotencyKey, string Reason);
+
+internal sealed record AdminSetMaintenanceRequest(bool Enabled, string Message, string Reason);
