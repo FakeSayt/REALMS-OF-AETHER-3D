@@ -100,6 +100,8 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
         var now = DateTimeOffset.UtcNow;
         await CompleteDueConstructionAsync(connection, transaction, characterId, now, cancellationToken);
         await AccrueProductionAsync(connection, transaction, characterId, now, cancellationToken);
+        castleLevel = (await ReadCastleAndProductionTimeAsync(
+            connection, transaction, characterId, cancellationToken)).CastleLevel;
 
         short currentLevel;
         short requiredCastleLevel;
@@ -467,7 +469,7 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
         return null;
     }
 
-    private static async Task<int> ReadCastleAndProductionTimeAsync(
+    private static async Task<(short CastleLevel, DateTimeOffset CalculatedAt)> ReadCastleAndProductionTimeAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid characterId, CancellationToken cancellationToken)
     {
@@ -482,8 +484,7 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
         await reader.ReadAsync(cancellationToken);
         var level = reader.GetInt16(0);
         var time = reader.GetFieldValue<DateTimeOffset>(1);
-        // Return a tuple-shaped value encoded as an int is avoided by the caller's separate read below.
-        return level;
+        return (level, time);
     }
 
     private static async Task<IReadOnlyList<ConstructionState>> ReadConstructionAsync(
