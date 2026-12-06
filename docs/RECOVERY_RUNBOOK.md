@@ -134,7 +134,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Troop grants affect reserve inventory only; no March or garrison allocation is changed. The admin-only allocation editor can read healthy/wounded/allocated/free inventory, discover valid March/garrison targets, and set or clear allocations for an idle unlocked March or garrison. It checks aggregate healthy availability under a character lock and writes an idempotency ledger plus audit event.
 - Item consumption and actual gameplay effects are not implemented. Event schedules do not yet run game activities or distribute rewards. Analytics do not include online presence or revenue. Realm controls operate on logical realm records only; cloud capacity provisioning, realm merging/migration and transfer of existing characters are not implemented.
 - Migration 0030 adds idempotent audited admin troop allocation changes and reusable reward bundles. Bundles support resource, item and troop entries; granting applies all changes atomically through the existing wallet/item/troop ledgers and enforces item stack caps. Immortal/Dragon rewards are still handled by their separate grant endpoints.
-- The admin console source and API-hosted copy must be kept synchronized.
+- The admin console source and API-hosted copy must be kept synchronized. `scripts/Validate-AdminUi.mjs` checks exact file synchronization, required admin controls and inline JavaScript syntax; GitHub Actions runs it on relevant pushes and pull requests.
 
 ### Chat moderation
 - Migration 0026 creates realm-scoped timed mutes.
@@ -143,7 +143,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 ### Owner-only role management and collectible grants
 - Owner can assign/revoke owner, administrator, moderator, support and event_manager roles through `/admin/`; each change is audited; the final owner and the acting owner's own owner role are protected from revocation.
 - Admins can grant Immortals and Dragons from their catalogs with reason, idempotency key and dedicated grant ledgers; level/star/XP progression edits are also audited.
-- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Migration 0029 adds event scheduling. Latest backend CI run 47669370005 validates migrations 0001–0029 and all 61 tests.
+- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Migration 0029 adds event scheduling; migration 0030 adds audited troop allocation changes and reward bundles. Latest backend CI run 47672819839 validates migrations 0001–0030 and all 62 tests.
 
 ### Realm lifecycle administration
 - Admin console can list realms with active character counts, create new realms in `planned` state, and change status among `planned`, `open`, `maintenance`, and `closed`.
