@@ -124,7 +124,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
 - Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, owner-only audited role management, manual realm lifecycle and event scheduling. Event management allows event_manager, owner and administrator; grants/progression/realm changes require owner/administrator.
-- Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
+- Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm capacity/merge/migration, true maintenance suspension, event workers/rewards/participation, online/revenue/retention analytics, advanced moderation and alliance chat.
 - Latest backend CI run: 47669370005, commit aa669021bbc48e13a347f051a193747dc2ee7fea, success: migrations 0001–0029, schema smoke checks, .NET Release build and all 61 tests. This does not compile Unity or verify the web UI in a real browser.
 
 
@@ -140,9 +140,9 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator, protect owner/administrator accounts, and write audit events. Mutes are realm-scoped, expire automatically and are enforced on every chat send.
 
 ### Owner-only role management and collectible grants
-- Owner can assign/revoke owner, administrator, moderator, support and event_manager roles through `/admin/`; each change is audited and the final owner cannot be removed.
+- Owner can assign/revoke owner, administrator, moderator, support and event_manager roles through `/admin/`; each change is audited; the final owner and the acting owner's own owner role are protected from revocation.
 - Admins can grant Immortals and Dragons from their catalogs with reason, idempotency key and dedicated grant ledgers; level/star/XP progression edits are also audited.
-- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Latest backend CI run 47668548998 validates migrations 0001–0028 and all 57 tests.
+- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Migration 0029 adds event scheduling. Latest backend CI run 47669370005 validates migrations 0001–0029 and all 61 tests.
 
 ### Realm lifecycle administration
 - Admin console can list realms with active character counts, create new realms in `planned` state, and change status among `planned`, `open`, `maintenance`, and `closed`.
