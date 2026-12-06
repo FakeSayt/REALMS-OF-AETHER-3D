@@ -740,6 +740,34 @@ adminRoutes.MapPost("/characters/{characterId:guid}/items/grant", async (Guid ch
     }
 });
 
+
+adminRoutes.MapPost("/characters/{characterId:guid}/castle-level", async (Guid characterId,
+    AdminSetCastleLevelRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SetCastleLevelAsync(actor.AccountId, characterId,
+            request.TargetLevel, request.Reason, ct));
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new { error = "character_not_found" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "castle_level_change_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_castle_level", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -811,3 +839,5 @@ internal sealed record AdminGrantResourcesRequest(string ResourceType, long Amou
 
 internal sealed record AdminCreateItemRequest(string Id, string DisplayName, string Description, string ItemType, long MaxStack, string Reason);
 internal sealed record AdminGrantItemsRequest(string ItemId, long Amount, string IdempotencyKey, string Reason);
+
+internal sealed record AdminSetCastleLevelRequest(short TargetLevel, string Reason);
