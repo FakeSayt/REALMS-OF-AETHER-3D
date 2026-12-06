@@ -16,7 +16,7 @@ namespace RealmsOfAether.Client
         [SerializeField] private ImmortalApiClient immortalApi;
         [SerializeField] private WorldMapRuntimeRenderer worldRenderer;
 
-        private string apiBaseUrl = "https://localhost:5001";
+        private string apiBaseUrl = "http://localhost:5000";
         private string email = "";
         private string password = "";
         private string nickname = "";
