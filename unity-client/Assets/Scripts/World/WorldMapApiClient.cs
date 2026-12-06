@@ -86,6 +86,18 @@ namespace RealmsOfAether.Client.World
     }
 
     [Serializable]
+    public sealed class BattleReportDetailDto
+    {
+        public string id;
+        public string battleType;
+        public string winnerSide;
+        public short rounds;
+        public long attackerPowerRemaining;
+        public long defenderPowerRemaining;
+        public string createdAt;
+    }
+
+    [Serializable]
     internal sealed class ResolvePvpPayload
     {
         public string attackerMarchId;
@@ -124,6 +136,7 @@ namespace RealmsOfAether.Client.World
         public event Action<WorldMapResponseDto> MapLoaded;
         public event Action<MarchJourneyResponseDto> JourneyUpdated;
         public event Action<BattleReportResponseDto> BattleResolved;
+        public event Action<BattleReportDetailDto> BattleReportLoaded;
         public event Action<GatherResultDto> ResourcesGathered;
         public event Action<string> RequestFailed;
 
@@ -183,6 +196,15 @@ namespace RealmsOfAether.Client.World
                 + "/world/marches/" + Uri.EscapeDataString(marchId) + "/dispatch";
             StartCoroutine(Send("POST", path, json,
                 response => JourneyUpdated?.Invoke(JsonUtility.FromJson<MarchJourneyResponseDto>(response))));
+        }
+
+        public void LoadBattleReport(string reportId)
+        {
+            if (!IsConfigured() || string.IsNullOrWhiteSpace(reportId)) return;
+            var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId)
+                + "/battles/" + Uri.EscapeDataString(reportId);
+            StartCoroutine(Send("GET", path, null,
+                response => BattleReportLoaded?.Invoke(JsonUtility.FromJson<BattleReportDetailDto>(response))));
         }
 
         public void ResolvePvpBattle(string attackerMarchId, string defenderCharacterId,
