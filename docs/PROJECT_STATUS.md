@@ -68,7 +68,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 ### Immortals and skills
 - Migration 0020 adds two role-based skills for each of six Immortal roles (12 skill definitions total), per-owned-Immortal skill levels, automatic initialization for new Immortals and safe backfill for existing collections.
 - Authenticated `GET /api/v1/characters/{characterId}/immortals` returns the owned roster, base stats, level, stars, experience and skill progress; account ownership is checked server-side.
-- Unity `ImmortalApiClient` can request and deserialize the roster for future UI integration.
+- Unity `ImmortalApiClient` can request and deserialize the roster and submit server-authoritative skill upgrades with a caller-reused idempotency key. A finished roster/skill UI and Unity Editor validation remain outstanding.
 - Migration 0021 adds immutable skill-upgrade history and unique command idempotency.
 - `ImmortalSkillUpgradeService` and authenticated `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade` implement server-side role/level checks, a provisional Gold cost, transactional wallet/ledger updates, and exact-once retry behavior.
 - Migration 0022 adds an exact-once battle XP ledger. `ImmortalExperienceService` awards server-defined participation XP from immutable battle snapshots to every participating Immortal; PvP/PvE retries can safely recover missing awards. Current provisional award is 50 XP for participation plus 25 XP for the winning side. XP is cumulative; automatic level-up uses a provisional next-level threshold of 100 × current level² total XP, capped at level 100.
