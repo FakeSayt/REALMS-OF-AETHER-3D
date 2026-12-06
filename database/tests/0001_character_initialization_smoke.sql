@@ -143,6 +143,15 @@ BEGIN
     END IF;
 
     SELECT count(*) INTO row_count
+      FROM world_objects
+     WHERE realm_id = (SELECT realm_id FROM player_characters WHERE id = test_character)
+       AND object_type = 'resource_node'
+       AND resource_type IS NOT NULL AND resource_amount > 0;
+    IF row_count < 2 THEN
+        RAISE EXCEPTION 'Expected at least two gatherable resource nodes, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
       FROM march_journeys
      WHERE character_id = test_character;
     IF row_count <> 0 THEN
