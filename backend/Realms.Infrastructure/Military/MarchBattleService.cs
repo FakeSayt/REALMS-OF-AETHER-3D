@@ -158,12 +158,10 @@ public sealed class MarchBattleService(
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand("""
-            SELECT id, winner_side
+            SELECT id, winner_side, target_type, target_id
               FROM battle_reports
              WHERE attacker_character_id = @character_id
                AND idempotency_key = @key
-               AND target_type = 'monster'
-               AND target_id = @target_id
              LIMIT 1;
             """, connection, transaction);
         command.Parameters.AddWithValue("character_id", characterId);
@@ -171,6 +169,10 @@ public sealed class MarchBattleService(
         command.Parameters.AddWithValue("target_id", monsterObjectId.ToString());
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken)) return null;
+        if (reader.IsDBNull(2) || reader.GetString(2) != "monster"
+            || reader.IsDBNull(3) || reader.GetString(3) != monsterObjectId.ToString())
+            throw new MarchBattleRequestException("idempotency_key_reused",
+                "This idempotency key was already used for a different battle target.");
         return (reader.GetGuid(0), reader.GetString(1));
     }
 
