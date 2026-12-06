@@ -879,6 +879,45 @@ adminRoutes.MapPost("/characters/{characterId:guid}/dragons/{dragonId:guid}/prog
     }
 });
 
+
+adminRoutes.MapGet("/accounts/{accountId:guid}/roles", async (Guid accountId,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetRolesAsync(accountId, ct));
+});
+
+adminRoutes.MapPost("/accounts/{accountId:guid}/roles", async (Guid accountId,
+    AdminChangeRoleRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        var changed = await admins.ChangeRoleAsync(actor.AccountId, accountId,
+            request.Role, request.Grant, request.Reason, ct);
+        return Results.Ok(new { changed, role = request.Role, granted = request.Grant });
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new { error = "account_not_found" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "role_change_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_role_request", message = ex.Message });
+    }
+});
+
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -956,3 +995,5 @@ internal sealed record AdminSetCastleLevelRequest(short TargetLevel, string Reas
 internal sealed record AdminGrantTroopsRequest(string TroopId, long Amount, string IdempotencyKey, string Reason);
 
 internal sealed record AdminSetUnitProgressRequest(short Level, short Stars, long Experience, string Reason);
+
+internal sealed record AdminChangeRoleRequest(string Role, bool Grant, string Reason);
