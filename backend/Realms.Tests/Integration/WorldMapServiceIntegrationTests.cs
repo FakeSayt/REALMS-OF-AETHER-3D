@@ -61,6 +61,55 @@ public sealed class WorldMapServiceIntegrationTests
         }
     }
 
+
+    [Fact]
+    public async Task AdminTroopGrantIsAuditedAndIdempotent()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new AdminService(dataSource);
+        const string key = "integration-admin-troop-grant-001";
+        const string troopId = "infantry_t1";
+        var before = await ReadCharacterTroopQuantityAsync(dataSource, characterId, troopId);
+
+        var first = await service.GrantTroopsAsync(accountId, characterId, troopId,
+            500, key, "Integration test troop grant");
+        var retry = await service.GrantTroopsAsync(accountId, characterId, troopId,
+            500, key, "Integration test troop grant");
+
+        Assert.False(first.AlreadyProcessed);
+        Assert.True(retry.AlreadyProcessed);
+        Assert.Equal(before + 500, first.NewQuantity);
+        Assert.Equal(first.NewQuantity, retry.NewQuantity);
+        Assert.Equal(before + 500, await ReadCharacterTroopQuantityAsync(dataSource, characterId, troopId));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.GrantTroopsAsync(accountId, characterId, troopId,
+                501, key, "Integration test troop grant"));
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var ledger = new NpgsqlCommand("""
+            SELECT count(*) FROM troop_transactions
+             WHERE character_id = @character_id AND idempotency_key = @key;
+            """, connection);
+        ledger.Parameters.AddWithValue("character_id", characterId);
+        ledger.Parameters.AddWithValue("key", $"admin-troop-grant:{accountId:N}:{characterId:N}:{key}");
+        Assert.Equal(1, Convert.ToInt32(await ledger.ExecuteScalarAsync()));
+
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND action = 'player.troops_granted'
+               AND target_id = @target;
+            """, connection);
+        audit.Parameters.AddWithValue("actor", accountId);
+        audit.Parameters.AddWithValue("target", characterId.ToString());
+        Assert.Equal(1, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     [Fact]
     public async Task AdminCustomItemGrantCreatesInventoryAndIsIdempotent()
     {
