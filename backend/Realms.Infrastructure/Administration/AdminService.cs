@@ -9,6 +9,7 @@ public sealed record AdminPlayerResult(Guid AccountId, string Email, string Stat
 public sealed record AdminResourceGrantResult(Guid CharacterId, string ResourceType, long Amount, long NewBalance, bool AlreadyProcessed);
 public sealed record AdminItemDefinition(string Id, string DisplayName, string Description, string ItemType, long MaxStack, bool IsActive);
 public sealed record AdminItemGrantResult(Guid CharacterId, string ItemId, long Amount, long NewQuantity, bool AlreadyProcessed);
+public sealed record AdminCastleLevelResult(Guid CharacterId, short PreviousLevel, short NewLevel);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -442,6 +443,87 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         var result = await command.ExecuteScalarAsync(ct);
         return result is long quantity ? quantity
             : throw new InvalidOperationException("Character item inventory is incomplete.");
+    }
+
+
+    public async Task<AdminCastleLevelResult> SetCastleLevelAsync(
+        Guid actorId, Guid characterId, short targetLevel, string reason, CancellationToken ct = default)
+    {
+        if (targetLevel is < 1 or > 50)
+            throw new ArgumentOutOfRangeException(nameof(targetLevel), "Castle level must be between 1 and 50.");
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        short previousLevel;
+        await using (var character = new NpgsqlCommand("""
+            SELECT castle_level FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            character.Parameters.AddWithValue("character_id", characterId);
+            var result = await character.ExecuteScalarAsync(ct);
+            if (result is not short level)
+                throw new KeyNotFoundException("Active character not found.");
+            previousLevel = level;
+        }
+
+        if (previousLevel == targetLevel)
+            throw new InvalidOperationException("Character already has this Castle level.");
+
+        await using (var mainCastleQueue = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM construction_queue
+                 WHERE character_id = @character_id AND building_id = 'main_castle');
+            """, connection, transaction))
+        {
+            mainCastleQueue.Parameters.AddWithValue("character_id", characterId);
+            if ((bool)(await mainCastleQueue.ExecuteScalarAsync(ct) ?? false))
+                throw new InvalidOperationException("Cannot override Castle level while a Main Castle upgrade is queued.");
+        }
+
+        await using (var levelGuard = new NpgsqlCommand("""
+            SELECT COALESCE(max(GREATEST(b.level, COALESCE(q.target_level, 0))), 0)
+              FROM character_buildings b
+              LEFT JOIN construction_queue q
+                ON q.character_id = b.character_id AND q.building_id = b.building_id
+             WHERE b.character_id = @character_id AND b.building_id <> 'main_castle';
+            """, connection, transaction))
+        {
+            levelGuard.Parameters.AddWithValue("character_id", characterId);
+            var highestBuildingLevel = Convert.ToInt16(await levelGuard.ExecuteScalarAsync(ct));
+            if (targetLevel < highestBuildingLevel)
+                throw new InvalidOperationException($"Castle level cannot be lower than the current or queued level of another building ({highestBuildingLevel}).");
+        }
+
+        await using (var updateCharacter = new NpgsqlCommand("""
+            UPDATE player_characters SET castle_level = @level WHERE id = @character_id;
+            """, connection, transaction))
+        {
+            updateCharacter.Parameters.AddWithValue("level", targetLevel);
+            updateCharacter.Parameters.AddWithValue("character_id", characterId);
+            await updateCharacter.ExecuteNonQueryAsync(ct);
+        }
+        await using (var updateBuilding = new NpgsqlCommand("""
+            UPDATE character_buildings SET level = @level, updated_at = now()
+             WHERE character_id = @character_id AND building_id = 'main_castle';
+            """, connection, transaction))
+        {
+            updateBuilding.Parameters.AddWithValue("level", targetLevel);
+            updateBuilding.Parameters.AddWithValue("character_id", characterId);
+            if (await updateBuilding.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("Main Castle building row is missing.");
+        }
+
+        await WriteAuditAsync(connection, transaction, actorId, "player.castle_level_changed",
+            "character", characterId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { previousLevel, newLevel = targetLevel }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminCastleLevelResult(characterId, previousLevel, targetLevel);
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
