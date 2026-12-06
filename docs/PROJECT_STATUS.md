@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0022 committed.
-- CI: run 47657417436 passed 45 tests at the earlier milestone. Later CI exposed a failing execute-damage test assertion; the test was corrected to assert an actual boosted hit rather than total damage (which is capped at remaining HP). Run 47659405887 is queued for the corrected test and current backend changes; do not treat it as passed until GitHub reports success.
+- CI: run 47659405887, commit 31660176a0c2b573d12bf40317989ea992d5a20c, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded, and all 48 tests passed. This includes the corrected execute-damage assertion and authenticated March overview integration/ownership test. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source and the generated world scene; Unity Editor import, compile, runtime and Windows build remain unverified.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -95,13 +95,13 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
-## Recent hardening completed (source committed; CI verification pending for latest commits)
+## Recent hardening completed (source committed; backend CI verified at commit 31660176)
 
 - Added an authenticated March overview service/API endpoint and Unity DTO/client method so the prototype can discover March IDs and their current status without hardcoding identifiers.
 - Added Unity development HUD controls for selecting server map targets, choosing an unlocked idle March, dispatching hunt/gather/scout missions, refreshing travel status, resolving PvE monsters, gathering resources and returning.
 - Added battle report detail retrieval and a HUD summary for the authoritative winner, battle type, rounds and remaining power after a PvE resolution.
 - Added a PostgreSQL integration test for March overview ownership and five-slot initialization. Added [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) with local database/API/Unity setup and a vertical-slice checklist.
-- Corrected the execute-skill test: total battle damage is not a valid assertion because the simulator caps damage at remaining target HP; the test now asserts that an attacker actually produces a boosted low-health hit. The corrected test is awaiting CI.
+- Corrected the execute-skill test: total battle damage is not a valid assertion because the simulator caps damage at remaining target HP; the test now asserts that an attacker actually produces a boosted low-health hit. CI run 47659405887 passed all 48 tests.
 
 - Added `WorldMapServiceIntegrationTests` against the disposable PostgreSQL CI database. Tests execute real March dispatch, same-command retry, arrival, gather, duplicate gather, return and completion; assert resource wallet/ledger/claim update exactly once; reject another account and reject reuse of an idempotency key for another target.
 - CI workflow now passes `REALMS_TEST_DATABASE` to the test process and the test project references Infrastructure. Run 47649965422 passed 40 tests at that earlier milestone; run 47656731088 later passed the Release build and then-current tests, including the concurrent PvP retry test.
@@ -135,8 +135,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Next tasks — strict priority
 
-1. **Priority 0: CI correctness.** Confirm the corrected execute-damage test and latest March overview changes pass PostgreSQL migration, Release build and all integration tests.
-2. **Priority 1: Unity vertical slice validation.** Open project in Unity 6, resolve import/compile issues, generate scenes, exercise login/account/character/castle/world APIs, March movement, gather, return and one PvE battle; run a Windows development build.
+1. **Priority 0: Unity validation.** Import the current Unity project, resolve compile/runtime issues, generate the scene and validate the connected gameplay loop.
+2. **Priority 1: Windows test build.** Build x86_64 Windows after Unity validation and test on a clean Windows machine.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
 4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing and active skill damage), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
 5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
