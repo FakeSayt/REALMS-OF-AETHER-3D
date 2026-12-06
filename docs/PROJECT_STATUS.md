@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0018 committed.
-- CI: run 47649965422, commit 4bf51b3b, success. It applied migrations 0001–0018 to disposable PostgreSQL 17, ran the character initialization smoke test, restored dependencies, built Release and passed 40 automated tests including three live PostgreSQL world-map integration tests.
+- CI: run 47650225485, commit eb552f7c, success. It applied migrations 0001–0018 to disposable PostgreSQL 17, ran the character initialization smoke test, built Release and passed 41 tests including four PostgreSQL integration tests.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -96,7 +96,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Battle report idempotency now rejects reuse of a key for a different battle target/participants instead of silently returning an unrelated report.
 - March dispatch idempotency validates the original character, March, target and mission.
 - Troop allocations to Marches are now editable only while the March is idle, preventing troop composition changes during travel/combat.
-- CI run 47649965422, commit 4bf51b3b, passed migration smoke test, Release build and 40 tests. New PostgreSQL integration coverage verifies March dispatch idempotency, arrival processing, resource gathering exactly once, return to idle, wrong-account rejection and idempotency-key mismatch rejection.
+- CI run 47649965422, commit 4bf51b3b, passed migration smoke test, Release build and 40 tests. PostgreSQL integration coverage verifies March dispatch/arrival/gather/retry/return, wallet and ledger exact-once behavior, ownership rejection, idempotency-key mismatch, PvE monster battle report persistence, casualty marker idempotency and reward exact-once behavior.
 
 ## Database migrations
 
@@ -118,7 +118,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Next tasks — strict priority
 
-1. **Priority 0: correctness and integration.** Initial PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return and ownership. Continue with PvE battle/casualty/reward retries, concurrent duplicate claims, battle atomicity/failure injection, account/character ownership and deleted-character checks.
+1. **Priority 0: correctness and integration.** Initial PostgreSQL integration tests cover March dispatch/arrival/gather/retry/return, ownership and PvE monster report/casualty/reward idempotency. Continue with concurrent duplicate claims, battle failure injection/atomicity, account/character ownership and deleted-character checks.
 2. **Priority 1: Unity vertical slice.** Open project in Unity 6, resolve import/compile issues, generate scenes, connect login/account/character/castle/world APIs, display March movement, gather, return and one PvE battle; run a Windows development build.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
 4. **Priority 3: military.** T4–T10, Immortals, dragons, skills, equipment, battle replay, garrison and reinforcements.
