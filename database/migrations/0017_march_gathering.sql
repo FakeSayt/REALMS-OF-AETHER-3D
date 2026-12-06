@@ -9,6 +9,7 @@ CREATE TABLE march_gather_claims (
     world_object_id UUID NOT NULL REFERENCES world_objects(id) ON DELETE RESTRICT,
     resource_type TEXT NOT NULL CHECK (resource_type IN ('food', 'wood', 'stone', 'gold')),
     amount BIGINT NOT NULL CHECK (amount > 0),
+    remaining_amount BIGINT NOT NULL CHECK (remaining_amount >= 0),
     collected_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
