@@ -108,6 +108,18 @@ BEGIN
     END IF;
 
     SELECT count(*) INTO row_count
+      FROM character_immortal_skills
+     WHERE character_id = test_character;
+    IF row_count <> 10 THEN
+        RAISE EXCEPTION 'Expected 10 role skills for the five starter Immortals, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count FROM immortal_skill_definitions;
+    IF row_count <> 12 THEN
+        RAISE EXCEPTION 'Expected 12 role-based Immortal skills, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
       FROM character_marches
      WHERE character_id = test_character
        AND march_number = 1 AND is_unlocked = TRUE;
