@@ -73,6 +73,7 @@ The owner wants the broad strategic loop of Infinity Kingdom: castle/home + worl
   - Military/MarchBattleService.cs
   - Military/ImmortalProgressionService.cs
   - Military/ImmortalSkillUpgradeService.cs
+  - Military/ImmortalExperienceService.cs
   - World/WorldMapService.cs
 Inspect current source before assuming exact behavior.
 
@@ -99,6 +100,7 @@ Apply in ascending order to a new disposable/local DB:
 - 0019 troop tiers T4–T10
 - 0020 Immortal role skills and progression state
 - 0021 audited/idempotent Immortal skill upgrade history
+- 0022 exact-once Immortal battle experience ledger
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
@@ -115,8 +117,8 @@ Unity scripts are committed, including AccountApiClient, in-memory GameSession a
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest completed CI success at the time of this update: run 47656731088, commit 57ba842470277a81227a7fbfc3661b533ffd6d49. It applied migrations 0001–0021 to disposable PostgreSQL 17 and passed Release build and the then-current test suite, including the concurrent PvP retry test. A newer run 47656795445 (commit 92621bb3dc77e9194e0e19ff596d7e4b25a93c5b) is pending and includes the new PostgreSQL integration test for Immortal skill upgrade exact-once spending. Check its final conclusion before treating that test as verified:
-  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47656795445
+- Latest verified CI success: run 47657156737, commit 193f3b2d49887dc8c8d96f2a1fd70c20d3dd1a18. It applied migrations 0001–0022 to disposable PostgreSQL 17, passed Release build and all 45 tests. Coverage includes concurrent PvP retry, Immortal skill upgrade exact-once Gold spending, combat snapshot stat bonus and concurrent PvE exact-once Immortal XP awards:
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47657156737
 
 Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
@@ -180,7 +182,7 @@ Open Unity:
 ## 7. Exact next task
 Start with Priority 0 in MASTER_GAME_PLAN.md:
 1. Check latest CI and main commit.
-2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService and migrations 0001–0021 for schema/SQL correctness. Then verify run 47656795445, including the Immortal skill-upgrade integration test.
+2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService, ImmortalExperienceService and migrations 0001–0022 for schema/SQL correctness. Latest CI run 47657156737 passed; continue with level-up thresholds and the remaining skill effects.
 3. PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection, idempotency-key mismatch, PvE monster report persistence, casualty application marker and reward exact-once retry. Add the next suite for concurrent duplicate claims, failure injection/atomicity and deleted-character access.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
