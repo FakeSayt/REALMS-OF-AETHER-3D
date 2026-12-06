@@ -598,6 +598,25 @@ adminRoutes.MapGet("/me", async (HttpContext context, AdminService admins, Cance
     if (roles.Count == 0) return Results.StatusCode(StatusCodes.Status403Forbidden);
     return Results.Ok(new { account.AccountId, account.Email, roles });
 });
+
+adminRoutes.MapGet("/players", async (string? query, int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(account.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(account.AccountId, "administrator", ct)
+        && !await admins.HasRoleAsync(account.AccountId, "support", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SearchPlayersAsync(query ?? string.Empty, limit ?? 25, ct));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_search", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
