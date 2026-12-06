@@ -994,6 +994,67 @@ adminRoutes.MapPost("/characters/{characterId:guid}/immortals/grant", async (Gui
     }
 });
 
+
+adminRoutes.MapGet("/realms", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetRealmsAsync(ct));
+});
+
+adminRoutes.MapPost("/realms", async (AdminCreateRealmRequest request, HttpContext context,
+    AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Created("/api/v1/admin/realms", await admins.CreateRealmAsync(
+            actor.AccountId, request.Slug, request.DisplayName, request.Reason, ct));
+    }
+    catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+    {
+        return Results.Conflict(new { error = "realm_slug_exists" });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_realm", message = ex.Message });
+    }
+});
+
+adminRoutes.MapPost("/realms/{realmId:guid}/status", async (Guid realmId,
+    AdminSetRealmStatusRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SetRealmStatusAsync(actor.AccountId, realmId,
+            request.Status, request.Reason, ct));
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new { error = "realm_not_found" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "realm_status_change_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_realm_status", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -1077,3 +1138,6 @@ internal sealed record AdminChangeRoleRequest(string Role, bool Grant, string Re
 internal sealed record AdminGrantDragonRequest(string DefinitionId, string IdempotencyKey, string Reason);
 
 internal sealed record AdminGrantImmortalRequest(string DefinitionId, string IdempotencyKey, string Reason);
+
+internal sealed record AdminCreateRealmRequest(string Slug, string DisplayName, string Reason);
+internal sealed record AdminSetRealmStatusRequest(string Status, string Reason);
