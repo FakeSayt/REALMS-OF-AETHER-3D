@@ -148,6 +148,11 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Status changes are audited and serialized. The last open realm cannot be taken offline; populated realms cannot be closed; closed realms cannot be reopened through this endpoint.
 - `maintenance` currently blocks new character creation because only `open` realms are selectable; existing sessions are not suspended. Realm merge/migration and capacity management are not implemented.
 
+### Event scheduling administration
+- Migration 0029 creates `game_events` with unique slugs, event types, schedule windows, status transitions and creator/updater attribution.
+- Owner/administrator/event_manager can create draft events, list events, schedule them, activate only after their start time, and end/cancel them. All changes are audited.
+- Automated activation, participation tracking, reward delivery and event analytics are not implemented; do not describe the event system as live automation.
+
 ### Unity
 - Project: unity-client/
 - ProjectVersion.txt: Unity 6000.0.0f1
