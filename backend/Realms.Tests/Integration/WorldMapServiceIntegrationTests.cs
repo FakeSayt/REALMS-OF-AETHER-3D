@@ -698,6 +698,17 @@ public sealed class WorldMapServiceIntegrationTests
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 
+
+    private static async Task<long> ReadItemMaxStackAsync(NpgsqlDataSource dataSource, string itemId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT max_stack FROM item_definitions WHERE id = @id;", connection);
+        command.Parameters.AddWithValue("id", itemId);
+        return (long)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Item definition missing."));
+    }
+
     private static async Task<long> ReadCharacterItemQuantityAsync(
         NpgsqlDataSource dataSource, Guid characterId, string itemId)
     {
