@@ -125,7 +125,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
 - Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, owner-only audited role management, manual realm lifecycle and event scheduling. Event management allows event_manager, owner and administrator; grants/progression/realm changes require owner/administrator.
 - Item effects/consumption are not wired into gameplay. Remaining admin gaps include realm capacity/merge/migration, realm capacity/merge/migration, event workers/rewards/participation, online/revenue/retention analytics, advanced moderation and alliance chat.
-- Latest backend CI run: 47672989787, commit 7badcd315b4ba94fc5a67f1da821f8cfd3a17e08, success: migrations 0001–0030, schema smoke checks, .NET Release build and all 62 tests. A separate CI step validates admin UI JavaScript syntax and verifies the API-hosted copy matches `admin-web/index.html`. This does not compile Unity or verify the web UI in a real browser.
+- Latest backend CI run: 47673387294, commit 9fb3558001b3ed4b98d86d14bb27d5216edc058d, success: migrations 0001–0031, schema smoke checks, .NET Release build and all 63 tests. A separate CI step validates admin UI JavaScript syntax and verifies the API-hosted copy matches `admin-web/index.html`. This does not compile Unity or verify the web UI in a real browser.
 
 
 ### Admin inventory and progression tools
@@ -143,7 +143,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 ### Owner-only role management and collectible grants
 - Owner can assign/revoke owner, administrator, moderator, support and event_manager roles through `/admin/`; each change is audited; the final owner and the acting owner's own owner role are protected from revocation.
 - Admins can grant Immortals and Dragons from their catalogs with reason, idempotency key and dedicated grant ledgers; level/star/XP progression edits are also audited.
-- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Migration 0029 adds event scheduling; migration 0030 adds audited troop allocation changes and reward bundles. Latest backend CI run 47672989787 validates migrations 0001–0030 and all 62 tests.
+- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Migration 0029 adds event scheduling; migration 0030 adds audited troop allocation changes and reward bundles. Latest backend CI run 47673387294 validates migrations 0001–0031 and all 63 tests.
 
 ### Realm lifecycle administration
 - Admin console can list realms with active character counts, create new realms in `planned` state, and change status among `planned`, `open`, `maintenance`, and `closed`.
