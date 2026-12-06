@@ -19,6 +19,14 @@ public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Ro
 public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);
 public sealed record AdminAnalyticsSnapshot(long TotalAccounts, long ActiveAccounts, long ActiveCharacters, long OpenRealms, long ChatMessagesLast24Hours, long AdminActionsLast24Hours, DateTimeOffset GeneratedAt);
+
+public sealed record AdminTroopAllocation(Guid CharacterId, string TroopId, string AssignmentType, Guid AssignmentId, long Quantity);
+public sealed record AdminTroopAllocationChangeResult(Guid CharacterId, string TroopId, string AssignmentType, Guid AssignmentId, long Quantity, bool AlreadyProcessed);
+public sealed record AdminRewardBundleEntryInput(string RewardType, string? ResourceType, string? ItemId, string? TroopId, long Amount);
+public sealed record AdminRewardBundleEntry(string RewardType, string? ResourceType, string? ItemId, string? TroopId, long Amount);
+public sealed record AdminRewardBundle(Guid Id, string Slug, string DisplayName, string Description, bool IsActive, IReadOnlyList<AdminRewardBundleEntry> Entries);
+public sealed record AdminRewardBundleGrantResult(Guid GrantId, Guid BundleId, Guid CharacterId, bool AlreadyProcessed);
+
 public sealed record AdminGameEvent(Guid Id, string Slug, string DisplayName, string Description, string EventType, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset CreatedAt);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
@@ -749,6 +757,484 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             : throw new InvalidOperationException("Character troop inventory row is missing.");
     }
 
+
+
+    public async Task<IReadOnlyList<AdminTroopAllocation>> GetCharacterTroopAllocationsAsync(
+        Guid characterId, CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT a.character_id, a.troop_id, a.assignment_type, a.assignment_id, a.quantity
+              FROM troop_allocations a
+              JOIN player_characters pc ON pc.id = a.character_id
+             WHERE a.character_id = @character_id AND pc.deleted_at IS NULL
+             ORDER BY a.assignment_type, a.assignment_id, a.troop_id;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        var rows = new List<AdminTroopAllocation>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(new AdminTroopAllocation(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetGuid(3), reader.GetInt64(4)));
+        return rows;
+    }
+
+    public async Task<AdminTroopAllocationChangeResult> SetTroopAllocationAsync(
+        Guid actorId, Guid characterId, string troopId, string assignmentType,
+        Guid assignmentId, long quantity, string idempotencyKey, string reason,
+        CancellationToken ct = default)
+    {
+        var troop = troopId?.Trim().ToLowerInvariant() ?? string.Empty;
+        var type = assignmentType?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (type is not ("march" or "garrison") || assignmentId == Guid.Empty)
+            throw new ArgumentException("A valid March or garrison assignment is required.");
+        if (quantity is < 0 or > 100_000_000)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Allocation must be between 0 and 100,000,000.");
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100)
+            throw new ArgumentException("Idempotency key must contain 8 to 100 characters.");
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.");
+        var ledgerKey = $"admin-troop-allocation:{actorId:N}:{characterId:N}:{key}";
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var prior = new NpgsqlCommand("""
+            SELECT character_id, troop_id, assignment_type, assignment_id, quantity, reason
+              FROM admin_troop_allocation_changes WHERE idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId && reader.GetString(1) == troop
+                    && reader.GetString(2) == type && reader.GetGuid(3) == assignmentId
+                    && reader.GetInt64(4) == quantity && reader.GetString(5) == cleanReason;
+                await reader.CloseAsync();
+                if (!same) throw new InvalidOperationException("This idempotency key was already used for a different allocation change.");
+                await transaction.CommitAsync(ct);
+                return new AdminTroopAllocationChangeResult(characterId, troop, type, assignmentId, quantity, true);
+            }
+        }
+
+        await using (var owner = new NpgsqlCommand("""
+            SELECT 1 FROM player_characters WHERE id = @character_id AND deleted_at IS NULL FOR UPDATE;
+            """, connection, transaction))
+        {
+            owner.Parameters.AddWithValue("character_id", characterId);
+            if (await owner.ExecuteScalarAsync(ct) is null) throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var target = new NpgsqlCommand(type == "march" ? """
+            SELECT EXISTS (SELECT 1 FROM character_marches
+             WHERE id = @assignment_id AND character_id = @character_id
+               AND is_unlocked = TRUE AND status = 'idle');
+            """ : """
+            SELECT EXISTS (SELECT 1 FROM character_garrisons
+             WHERE id = @assignment_id AND character_id = @character_id);
+            """, connection, transaction))
+        {
+            target.Parameters.AddWithValue("assignment_id", assignmentId);
+            target.Parameters.AddWithValue("character_id", characterId);
+            if (!(bool)(await target.ExecuteScalarAsync(ct) ?? false))
+                throw new InvalidOperationException("The selected March or garrison is unavailable or belongs to another character.");
+        }
+
+        long healthy;
+        await using (var inventory = new NpgsqlCommand("""
+            SELECT quantity FROM character_troops
+             WHERE character_id = @character_id AND troop_id = @troop_id FOR UPDATE;
+            """, connection, transaction))
+        {
+            inventory.Parameters.AddWithValue("character_id", characterId);
+            inventory.Parameters.AddWithValue("troop_id", troop);
+            var value = await inventory.ExecuteScalarAsync(ct);
+            if (value is null) throw new KeyNotFoundException("Troop inventory row not found.");
+            healthy = (long)value;
+        }
+
+        await using (var sum = new NpgsqlCommand("""
+            SELECT COALESCE(sum(quantity), 0)::bigint FROM troop_allocations
+             WHERE character_id = @character_id AND troop_id = @troop_id
+               AND NOT (assignment_type = @type AND assignment_id = @assignment_id);
+            """, connection, transaction))
+        {
+            sum.Parameters.AddWithValue("character_id", characterId);
+            sum.Parameters.AddWithValue("troop_id", troop);
+            sum.Parameters.AddWithValue("type", type);
+            sum.Parameters.AddWithValue("assignment_id", assignmentId);
+            var elsewhere = (long)(await sum.ExecuteScalarAsync(ct) ?? 0L);
+            if (quantity > healthy - elsewhere)
+                throw new InvalidOperationException($"Only {Math.Max(0, healthy - elsewhere)} unallocated healthy troops are available.");
+        }
+
+        if (quantity == 0)
+        {
+            await using var delete = new NpgsqlCommand("""
+                DELETE FROM troop_allocations WHERE character_id = @character_id AND troop_id = @troop_id
+                  AND assignment_type = @type AND assignment_id = @assignment_id;
+                """, connection, transaction);
+            delete.Parameters.AddWithValue("character_id", characterId);
+            delete.Parameters.AddWithValue("troop_id", troop);
+            delete.Parameters.AddWithValue("type", type);
+            delete.Parameters.AddWithValue("assignment_id", assignmentId);
+            await delete.ExecuteNonQueryAsync(ct);
+        }
+        else
+        {
+            await using var upsert = new NpgsqlCommand("""
+                INSERT INTO troop_allocations(character_id, troop_id, assignment_type, assignment_id, quantity)
+                VALUES (@character_id, @troop_id, @type, @assignment_id, @quantity)
+                ON CONFLICT(character_id, troop_id, assignment_type, assignment_id)
+                DO UPDATE SET quantity = EXCLUDED.quantity;
+                """, connection, transaction);
+            upsert.Parameters.AddWithValue("character_id", characterId);
+            upsert.Parameters.AddWithValue("troop_id", troop);
+            upsert.Parameters.AddWithValue("type", type);
+            upsert.Parameters.AddWithValue("assignment_id", assignmentId);
+            upsert.Parameters.AddWithValue("quantity", quantity);
+            await upsert.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO admin_troop_allocation_changes
+                (actor_account_id, character_id, troop_id, assignment_type, assignment_id,
+                 quantity, reason, idempotency_key)
+            VALUES (@actor, @character_id, @troop_id, @type, @assignment_id, @quantity, @reason, @key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("actor", actorId);
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("troop_id", troop);
+            ledger.Parameters.AddWithValue("type", type);
+            ledger.Parameters.AddWithValue("assignment_id", assignmentId);
+            ledger.Parameters.AddWithValue("quantity", quantity);
+            ledger.Parameters.AddWithValue("reason", cleanReason);
+            ledger.Parameters.AddWithValue("key", ledgerKey);
+            await ledger.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "player.troop_allocation_changed",
+            "character", characterId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { troopId = troop, assignmentType = type, assignmentId, quantity, idempotencyKey = key }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminTroopAllocationChangeResult(characterId, troop, type, assignmentId, quantity, false);
+    }
+
+    public async Task<AdminRewardBundle> CreateRewardBundleAsync(
+        Guid actorId, string slug, string displayName, string description,
+        IReadOnlyList<AdminRewardBundleEntryInput> entries, string reason,
+        CancellationToken ct = default)
+    {
+        var normalizedSlug = slug?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(normalizedSlug, "^[a-z0-9][a-z0-9_-]{2,63}$"))
+            throw new ArgumentException("Bundle slug must be 3–64 lowercase letters, digits, underscores or hyphens.");
+        var name = displayName?.Trim() ?? string.Empty;
+        if (name.Length is < 3 or > 80) throw new ArgumentException("Bundle name must contain 3–80 characters.");
+        var desc = description?.Trim() ?? string.Empty;
+        if (desc.Length > 500) throw new ArgumentException("Bundle description is too long.");
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500) throw new ArgumentException("A reason between 5 and 500 characters is required.");
+        if (entries is null || entries.Count is < 1 or > 30) throw new ArgumentException("A bundle must contain 1–30 reward entries.");
+
+        var normalized = new List<AdminRewardBundleEntry>();
+        foreach (var entry in entries)
+        {
+            var type = entry.RewardType?.Trim().ToLowerInvariant() ?? string.Empty;
+            var resource = entry.ResourceType?.Trim().ToLowerInvariant();
+            var item = entry.ItemId?.Trim().ToLowerInvariant();
+            var troop = entry.TroopId?.Trim().ToLowerInvariant();
+            if (entry.Amount is < 1 or > 1_000_000_000) throw new ArgumentException("Each reward amount must be between 1 and 1,000,000,000.");
+            if (type == "resource" && resource is ("food" or "wood" or "stone" or "gold" or "crystals") && item is null && troop is null)
+                normalized.Add(new AdminRewardBundleEntry(type, resource, null, null, entry.Amount));
+            else if (type == "item" && resource is null && !string.IsNullOrWhiteSpace(item) && troop is null)
+                normalized.Add(new AdminRewardBundleEntry(type, null, item, null, entry.Amount));
+            else if (type == "troop" && resource is null && item is null && !string.IsNullOrWhiteSpace(troop))
+                normalized.Add(new AdminRewardBundleEntry(type, null, null, troop, entry.Amount));
+            else throw new ArgumentException("Each reward entry must specify exactly one valid resource, item or troop target.");
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var bundleId = Guid.NewGuid();
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO admin_reward_bundles(id, slug, display_name, description, created_by)
+            VALUES (@id, @slug, @name, @description, @actor);
+            """, connection, transaction))
+        {
+            insert.Parameters.AddWithValue("id", bundleId);
+            insert.Parameters.AddWithValue("slug", normalizedSlug);
+            insert.Parameters.AddWithValue("name", name);
+            insert.Parameters.AddWithValue("description", desc);
+            insert.Parameters.AddWithValue("actor", actorId);
+            await insert.ExecuteNonQueryAsync(ct);
+        }
+        foreach (var entry in normalized)
+        {
+            await using var insert = new NpgsqlCommand("""
+                INSERT INTO admin_reward_bundle_entries(bundle_id, reward_type, resource_type, item_id, troop_id, amount)
+                VALUES (@bundle, @type, @resource, @item, @troop, @amount);
+                """, connection, transaction);
+            insert.Parameters.AddWithValue("bundle", bundleId);
+            insert.Parameters.AddWithValue("type", entry.RewardType);
+            insert.Parameters.AddWithValue("resource", (object?)entry.ResourceType ?? DBNull.Value);
+            insert.Parameters.AddWithValue("item", (object?)entry.ItemId ?? DBNull.Value);
+            insert.Parameters.AddWithValue("troop", (object?)entry.TroopId ?? DBNull.Value);
+            insert.Parameters.AddWithValue("amount", entry.Amount);
+            await insert.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "admin.reward_bundle_created",
+            "reward_bundle", bundleId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { slug = normalizedSlug, entries = normalized }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminRewardBundle(bundleId, normalizedSlug, name, desc, true, normalized);
+    }
+
+    public async Task<IReadOnlyList<AdminRewardBundle>> GetRewardBundlesAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var bundles = new List<AdminRewardBundle>();
+        var ids = new List<Guid>();
+        await using (var command = new NpgsqlCommand("""
+            SELECT id, slug, display_name, description, is_active
+              FROM admin_reward_bundles ORDER BY created_at DESC;
+            """, connection))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                ids.Add(reader.GetGuid(0));
+                bundles.Add(new AdminRewardBundle(reader.GetGuid(0), reader.GetString(1),
+                    reader.GetString(2), reader.GetString(3), reader.GetBoolean(4),
+                    Array.Empty<AdminRewardBundleEntry>()));
+            }
+        }
+        if (ids.Count == 0) return bundles;
+        await using var entries = new NpgsqlCommand("""
+            SELECT bundle_id, reward_type, resource_type, item_id, troop_id, amount
+              FROM admin_reward_bundle_entries WHERE bundle_id = ANY(@ids)
+             ORDER BY bundle_id, created_at, id;
+            """, connection);
+        entries.Parameters.AddWithValue("ids", ids.ToArray());
+        var byId = new Dictionary<Guid, List<AdminRewardBundleEntry>>();
+        await using (var reader = await entries.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                var id = reader.GetGuid(0);
+                if (!byId.TryGetValue(id, out var list)) byId[id] = list = new();
+                list.Add(new AdminRewardBundleEntry(reader.GetString(1),
+                    reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetInt64(5)));
+            }
+        }
+        return bundles.Select(x => x with { Entries = byId.GetValueOrDefault(x.Id) ?? new() }).ToArray();
+    }
+
+    public async Task<AdminRewardBundleGrantResult> GrantRewardBundleAsync(
+        Guid actorId, Guid characterId, Guid bundleId, string idempotencyKey, string reason,
+        CancellationToken ct = default)
+    {
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100) throw new ArgumentException("Idempotency key must contain 8 to 100 characters.");
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500) throw new ArgumentException("A reason between 5 and 500 characters is required.");
+        var ledgerKey = $"admin-reward-bundle:{actorId:N}:{characterId:N}:{key}";
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var character = new NpgsqlCommand("""
+            SELECT id FROM player_characters WHERE id = @id AND deleted_at IS NULL FOR UPDATE;
+            """, connection, transaction))
+        {
+            character.Parameters.AddWithValue("id", characterId);
+            if (await character.ExecuteScalarAsync(ct) is null) throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT id, bundle_id, character_id, reason FROM admin_reward_bundle_grants WHERE idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var id = reader.GetGuid(0);
+                var same = reader.GetGuid(1) == bundleId && reader.GetGuid(2) == characterId && reader.GetString(3) == cleanReason;
+                await reader.CloseAsync();
+                if (!same) throw new InvalidOperationException("This idempotency key was already used for a different reward bundle grant.");
+                await transaction.CommitAsync(ct);
+                return new AdminRewardBundleGrantResult(id, bundleId, characterId, true);
+            }
+        }
+
+        string bundleName;
+        await using (var bundle = new NpgsqlCommand("""
+            SELECT display_name FROM admin_reward_bundles WHERE id = @id AND is_active = TRUE FOR SHARE;
+            """, connection, transaction))
+        {
+            bundle.Parameters.AddWithValue("id", bundleId);
+            bundleName = (string?)await bundle.ExecuteScalarAsync(ct)
+                ?? throw new KeyNotFoundException("Active reward bundle not found.");
+        }
+
+        var entries = new List<AdminRewardBundleEntry>();
+        await using (var command = new NpgsqlCommand("""
+            SELECT reward_type, resource_type, item_id, troop_id, amount
+              FROM admin_reward_bundle_entries WHERE bundle_id = @id ORDER BY id;
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue("id", bundleId);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                entries.Add(new AdminRewardBundleEntry(reader.GetString(0),
+                    reader.IsDBNull(1) ? null : reader.GetString(1),
+                    reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetInt64(4)));
+        }
+        if (entries.Count == 0) throw new InvalidOperationException("Reward bundle has no entries.");
+
+        var grantId = Guid.NewGuid();
+        await using (var grant = new NpgsqlCommand("""
+            INSERT INTO admin_reward_bundle_grants(id, bundle_id, character_id, actor_account_id, reason, idempotency_key)
+            VALUES (@id, @bundle, @character, @actor, @reason, @key);
+            """, connection, transaction))
+        {
+            grant.Parameters.AddWithValue("id", grantId);
+            grant.Parameters.AddWithValue("bundle", bundleId);
+            grant.Parameters.AddWithValue("character", characterId);
+            grant.Parameters.AddWithValue("actor", actorId);
+            grant.Parameters.AddWithValue("reason", cleanReason);
+            grant.Parameters.AddWithValue("key", ledgerKey);
+            await grant.ExecuteNonQueryAsync(ct);
+        }
+
+        foreach (var group in entries.GroupBy(x => (x.RewardType, Target: x.ResourceType ?? x.ItemId ?? x.TroopId!)))
+        {
+            var amount = group.Sum(x => x.Amount);
+            if (amount > long.MaxValue) throw new InvalidOperationException("Reward total exceeds supported quantity.");
+            var target = group.Key.Target;
+            if (group.Key.RewardType == "resource")
+            {
+                long current;
+                await using (var read = new NpgsqlCommand("""
+                    SELECT amount FROM character_resources WHERE character_id = @character AND resource_type = @target FOR UPDATE;
+                    """, connection, transaction))
+                {
+                    read.Parameters.AddWithValue("character", characterId);
+                    read.Parameters.AddWithValue("target", target);
+                    var value = await read.ExecuteScalarAsync(ct);
+                    if (value is null) throw new InvalidOperationException("Character resource wallet is incomplete.");
+                    current = (long)value;
+                }
+                if (current > long.MaxValue - amount) throw new InvalidOperationException("Resource balance would overflow.");
+                await using (var update = new NpgsqlCommand("""
+                    UPDATE character_resources SET amount = @amount, updated_at = now()
+                     WHERE character_id = @character AND resource_type = @target;
+                    """, connection, transaction))
+                {
+                    update.Parameters.AddWithValue("amount", current + amount);
+                    update.Parameters.AddWithValue("character", characterId);
+                    update.Parameters.AddWithValue("target", target);
+                    await update.ExecuteNonQueryAsync(ct);
+                }
+                await using var ledger = new NpgsqlCommand("""
+                    INSERT INTO resource_transactions(character_id, resource_type, delta, reason, reference_id, idempotency_key)
+                    VALUES (@character, @target, @amount, @reason, @grant, @key);
+                    """, connection, transaction);
+                ledger.Parameters.AddWithValue("character", characterId);
+                ledger.Parameters.AddWithValue("target", target);
+                ledger.Parameters.AddWithValue("amount", amount);
+                ledger.Parameters.AddWithValue("reason", "admin_reward_bundle:" + cleanReason);
+                ledger.Parameters.AddWithValue("grant", grantId);
+                ledger.Parameters.AddWithValue("key", $"{ledgerKey}:resource:{target}");
+                await ledger.ExecuteNonQueryAsync(ct);
+            }
+            else if (group.Key.RewardType == "item")
+            {
+                long current, maxStack;
+                await using (var read = new NpgsqlCommand("""
+                    SELECT ci.quantity, d.max_stack FROM character_items ci
+                    JOIN item_definitions d ON d.id = ci.item_id AND d.is_active = TRUE
+                    WHERE ci.character_id = @character AND ci.item_id = @target FOR UPDATE OF ci;
+                    """, connection, transaction))
+                {
+                    read.Parameters.AddWithValue("character", characterId);
+                    read.Parameters.AddWithValue("target", target);
+                    await using var reader = await read.ExecuteReaderAsync(ct);
+                    if (!await reader.ReadAsync(ct)) throw new KeyNotFoundException($"Active item {target} not found for this character.");
+                    current = reader.GetInt64(0);
+                    maxStack = reader.GetInt64(1);
+                }
+                if (amount > maxStack - current) throw new InvalidOperationException($"Reward would exceed the stack limit for {target}.");
+                await using (var update = new NpgsqlCommand("""
+                    UPDATE character_items SET quantity = @quantity, updated_at = now()
+                     WHERE character_id = @character AND item_id = @target;
+                    """, connection, transaction))
+                {
+                    update.Parameters.AddWithValue("quantity", current + amount);
+                    update.Parameters.AddWithValue("character", characterId);
+                    update.Parameters.AddWithValue("target", target);
+                    await update.ExecuteNonQueryAsync(ct);
+                }
+                await using var ledger = new NpgsqlCommand("""
+                    INSERT INTO item_transactions(character_id, item_id, delta, reason, reference_id, idempotency_key)
+                    VALUES (@character, @target, @amount, @reason, @grant, @key);
+                    """, connection, transaction);
+                ledger.Parameters.AddWithValue("character", characterId);
+                ledger.Parameters.AddWithValue("target", target);
+                ledger.Parameters.AddWithValue("amount", amount);
+                ledger.Parameters.AddWithValue("reason", "admin_reward_bundle:" + cleanReason);
+                ledger.Parameters.AddWithValue("grant", grantId);
+                ledger.Parameters.AddWithValue("key", $"{ledgerKey}:item:{target}");
+                await ledger.ExecuteNonQueryAsync(ct);
+            }
+            else
+            {
+                long current;
+                await using (var read = new NpgsqlCommand("""
+                    SELECT quantity FROM character_troops WHERE character_id = @character AND troop_id = @target FOR UPDATE;
+                    """, connection, transaction))
+                {
+                    read.Parameters.AddWithValue("character", characterId);
+                    read.Parameters.AddWithValue("target", target);
+                    var value = await read.ExecuteScalarAsync(ct);
+                    if (value is null) throw new KeyNotFoundException($"Troop {target} not found for this character.");
+                    current = (long)value;
+                }
+                if (current > long.MaxValue - amount) throw new InvalidOperationException("Troop quantity would overflow.");
+                await using (var update = new NpgsqlCommand("""
+                    UPDATE character_troops SET quantity = @quantity, updated_at = now()
+                     WHERE character_id = @character AND troop_id = @target;
+                    """, connection, transaction))
+                {
+                    update.Parameters.AddWithValue("quantity", current + amount);
+                    update.Parameters.AddWithValue("character", characterId);
+                    update.Parameters.AddWithValue("target", target);
+                    await update.ExecuteNonQueryAsync(ct);
+                }
+                await using var ledger = new NpgsqlCommand("""
+                    INSERT INTO troop_transactions(character_id, troop_id, delta, reason, reference_id, idempotency_key)
+                    VALUES (@character, @target, @amount, @reason, @grant, @key);
+                    """, connection, transaction);
+                ledger.Parameters.AddWithValue("character", characterId);
+                ledger.Parameters.AddWithValue("target", target);
+                ledger.Parameters.AddWithValue("amount", amount);
+                ledger.Parameters.AddWithValue("reason", "admin_reward_bundle:" + cleanReason);
+                ledger.Parameters.AddWithValue("grant", grantId);
+                ledger.Parameters.AddWithValue("key", $"{ledgerKey}:troop:{target}");
+                await ledger.ExecuteNonQueryAsync(ct);
+            }
+        }
+
+        await WriteAuditAsync(connection, transaction, actorId, "player.reward_bundle_granted",
+            "character", characterId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { bundleId, bundleName, grantId, idempotencyKey = key, entries }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminRewardBundleGrantResult(grantId, bundleId, characterId, false);
+    }
 
     public async Task<IReadOnlyList<AdminOwnedUnitProgress>?> GetCharacterImmortalsAsync(
         Guid characterId, CancellationToken ct = default)
