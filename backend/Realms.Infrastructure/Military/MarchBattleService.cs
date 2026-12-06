@@ -16,7 +16,7 @@ public sealed class MarchBattleService(
     NpgsqlDataSource dataSource,
     BattleReportService reports, BattleCasualtyService casualties)
 {
-    private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId, Guid TargetObjectId, string Mission, int Q, int R);
+    private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId, Guid TargetObjectId, string Mission, int Q, int R, DateTimeOffset JourneyStartedAt);
     private sealed record LoadedMarch(MarchHeader Header, BattleSquad Squad);
 
     public async Task<Guid> ResolveAsync(
@@ -106,6 +106,24 @@ public sealed class MarchBattleService(
             || attacker.Header.Mission is not ("attack" or "hunt"))
             throw new MarchBattleRequestException("invalid_monster_target",
                 "This March was not dispatched to this monster for an attack or hunt.");
+
+        await using (var priorJourneyBattle = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM battle_reports
+                 WHERE attacker_march_id = @march_id
+                   AND target_type = 'monster'
+                   AND target_id = @monster_id
+                   AND created_at >= @journey_started_at
+            );
+            """, connection, transaction))
+        {
+            priorJourneyBattle.Parameters.AddWithValue("march_id", marchId);
+            priorJourneyBattle.Parameters.AddWithValue("monster_id", monsterObjectId.ToString());
+            priorJourneyBattle.Parameters.AddWithValue("journey_started_at", attacker.Header.JourneyStartedAt);
+            if ((bool)(await priorJourneyBattle.ExecuteScalarAsync(cancellationToken) ?? false))
+                throw new MarchBattleRequestException("journey_already_fought",
+                    "This March has already fought this monster during the current journey.");
+        }
 
         // Recheck after locking the March. A concurrent retry may have completed
         // while this request was waiting for the same March row lock.
@@ -248,7 +266,7 @@ public sealed class MarchBattleService(
         CancellationToken cancellationToken)
     {
         await using var headerCommand = new NpgsqlCommand("""
-            SELECT pc.realm_id, cm.dragon_id, j.target_object_id, j.mission, j.target_q, j.target_r
+            SELECT pc.realm_id, cm.dragon_id, j.target_object_id, j.mission, j.target_q, j.target_r, j.started_at
               FROM character_marches cm
               JOIN player_characters pc ON pc.id = cm.character_id
               JOIN march_journeys j ON j.march_id = cm.id
@@ -272,7 +290,8 @@ public sealed class MarchBattleService(
         var header = new MarchHeader(characterId, headerReader.GetGuid(0),
             headerReader.IsDBNull(1) ? null : headerReader.GetGuid(1),
             headerReader.GetGuid(2), headerReader.GetString(3),
-            headerReader.GetInt32(4), headerReader.GetInt32(5));
+            headerReader.GetInt32(4), headerReader.GetInt32(5),
+            headerReader.GetFieldValue<DateTimeOffset>(6));
         await headerReader.DisposeAsync();
 
         var immortals = new List<BattleUnit>();
