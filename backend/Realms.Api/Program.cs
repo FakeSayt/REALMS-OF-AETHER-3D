@@ -1303,3 +1303,10 @@ internal sealed record AdminCreateGameEventRequest(string Slug, string DisplayNa
     string EventType, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason);
 internal sealed record AdminUpdateGameEventRequest(string Status, DateTimeOffset StartsAt,
     DateTimeOffset EndsAt, string Reason);
+
+
+internal sealed record AdminSetTroopAllocationRequest(string TroopId, string AssignmentType,
+    Guid AssignmentId, long Quantity, string IdempotencyKey, string Reason);
+internal sealed record AdminCreateRewardBundleRequest(string Slug, string DisplayName, string Description,
+    IReadOnlyList<AdminRewardBundleEntryInput> Entries, string Reason);
+internal sealed record AdminGrantRewardBundleRequest(string IdempotencyKey, string Reason);
