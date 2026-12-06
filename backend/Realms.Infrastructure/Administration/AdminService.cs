@@ -17,7 +17,8 @@ public sealed record AdminDragonCatalogEntry(string Id, string Name, string Elem
 public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Role, string Rarity, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
 public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
-public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);\npublic sealed record AdminGameEvent(Guid Id, string Slug, string DisplayName, string Description, string EventType, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset CreatedAt);
+public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);
+public sealed record AdminAnalyticsSnapshot(long TotalAccounts, long ActiveAccounts, long ActiveCharacters, long OpenRealms, long ChatMessagesLast24Hours, long AdminActionsLast24Hours, DateTimeOffset GeneratedAt);\npublic sealed record AdminGameEvent(Guid Id, string Slug, string DisplayName, string Description, string EventType, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset CreatedAt);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -1385,6 +1386,28 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             System.Text.Json.JsonSerializer.Serialize(new { previousStatus = currentStatus, newStatus = normalizedStatus }), ct);
         await transaction.CommitAsync(ct);
         return new AdminRealmSummary(realmId, slug, name, normalizedStatus, createdAt, activeCharacters);
+    }
+
+
+    public async Task<AdminAnalyticsSnapshot> GetAnalyticsSnapshotAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT
+                (SELECT count(*) FROM accounts),
+                (SELECT count(*) FROM accounts WHERE status = 'active'),
+                (SELECT count(*) FROM player_characters WHERE deleted_at IS NULL),
+                (SELECT count(*) FROM realms WHERE status = 'open'),
+                (SELECT count(*) FROM realm_chat_messages WHERE created_at >= now() - interval '24 hours'),
+                (SELECT count(*) FROM admin_audit_log WHERE created_at >= now() - interval '24 hours'),
+                now();
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct))
+            throw new InvalidOperationException("Analytics snapshot query returned no result.");
+        return new AdminAnalyticsSnapshot(reader.GetInt64(0), reader.GetInt64(1),
+            reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5),
+            reader.GetFieldValue<DateTimeOffset>(6));
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
