@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: realms-aether-playtest-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: realms_dev
+      POSTGRES_USER: realms_dev
+      POSTGRES_PASSWORD: local_dev_only_change_me
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - realms_playtest_pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U realms_dev -d realms_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  realms_playtest_pgdata:
