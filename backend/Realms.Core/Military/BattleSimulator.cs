@@ -11,13 +11,16 @@ public sealed record BattleUnit(
     int Health,
     long Quantity = 1,
     BattleRow Row = BattleRow.Front,
-    bool CanTargetBackRow = false)
+    bool CanTargetBackRow = false,
+    double BackRowDamageBonusPct = 0)
 {
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Id) || string.IsNullOrWhiteSpace(Name))
             throw new ArgumentException("Battle unit id and name are required.");
-        if (Attack <= 0 || Defense < 0 || Health <= 0 || Quantity <= 0)
+        if (Attack <= 0 || Defense < 0 || Health <= 0 || Quantity <= 0
+            || double.IsNaN(BackRowDamageBonusPct) || double.IsInfinity(BackRowDamageBonusPct)
+            || BackRowDamageBonusPct < 0 || BackRowDamageBonusPct > 2)
             throw new ArgumentOutOfRangeException(nameof(Attack), "Battle stats and quantity must be positive (defense may be zero).");
         _ = checked((long)Health * Quantity);
     }
@@ -113,6 +116,8 @@ public static class BattleSimulator
                 var raw = checked((long)turn.State.Unit.Attack * turn.State.Unit.Quantity);
                 var mitigation = (long)Math.Floor(target.Unit.Defense * 0.35d);
                 var damage = Math.Max(1L, raw - mitigation);
+                if (target.Unit.Row == BattleRow.Back && turn.State.Unit.BackRowDamageBonusPct > 0)
+                    damage = checked((long)Math.Floor(damage * (1d + turn.State.Unit.BackRowDamageBonusPct)));
                 damage = Math.Min(damage, target.Hp);
                 target.Hp -= damage;
                 turn.State.DamageDealt += damage;
