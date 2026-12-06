@@ -181,7 +181,8 @@ public sealed class WorldMapServiceIntegrationTests
         await using var connection = await dataSource.OpenConnectionAsync();
         await using var command = new NpgsqlCommand("""
             UPDATE march_journeys
-               SET arrives_at = now() - interval '1 second'
+               SET started_at = now() - interval '2 seconds',
+                   arrives_at = now() - interval '1 second'
              WHERE id = @journey_id;
             """, connection);
         command.Parameters.AddWithValue("journey_id", journeyId);
