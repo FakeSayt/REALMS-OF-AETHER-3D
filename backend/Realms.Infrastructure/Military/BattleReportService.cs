@@ -77,7 +77,7 @@ public sealed class BattleReportService(NpgsqlDataSource dataSource)
                  defender_character_id, defender_march_id,
                  target_type, target_id, battle_version, rounds,
                  attacker_power_remaining, defender_power_remaining,
-                 attacker_snapshot, defender_snapshot, round_log, idempotency_key)
+                 attacker_snapshot, defender_snapshot, round_log, attacker_unit_results, defender_unit_results, idempotency_key)
             VALUES
                 (@realm_id, @battle_type, 'completed', @winner_side,
                  @attacker_character_id, @attacker_march_id,
@@ -85,7 +85,7 @@ public sealed class BattleReportService(NpgsqlDataSource dataSource)
                  @target_type, @target_id, 1, @rounds,
                  @attacker_power, @defender_power,
                  @attacker_snapshot::jsonb, @defender_snapshot::jsonb,
-                 @round_log::jsonb, @idempotency_key)
+                 @round_log::jsonb, @attacker_unit_results::jsonb, @defender_unit_results::jsonb, @idempotency_key)
             ON CONFLICT (attacker_character_id, idempotency_key)
             DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
             RETURNING id;
