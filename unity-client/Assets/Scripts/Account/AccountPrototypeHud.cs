@@ -508,15 +508,24 @@ namespace RealmsOfAether.Client
         {
             latestBattleReport = report;
             if (report != null)
+            {
                 message = "Battle finished: " + report.winnerSide + " after "
                     + report.rounds + " rounds.";
+                // Battle resolution may award Immortal XP and apply troop casualties.
+                immortalApi?.LoadRoster();
+                castleApi?.LoadCastle();
+                worldApi?.LoadMarches();
+                worldApi?.LoadMap(12);
+            }
         }
 
         private void OnResourcesGathered(GatherResultDto result)
         {
-            if (result != null)
-                message = "Gathered " + result.amount + " " + result.resourceType
-                    + ". Node remaining: " + result.remainingAmount;
+            if (result == null) return;
+            message = "Gathered " + result.amount + " " + result.resourceType
+                + ". Node remaining: " + result.remainingAmount;
+            castleApi?.LoadCastle();
+            worldApi?.LoadMap(12);
         }
     }
 }
