@@ -14,7 +14,8 @@ public sealed class MarchBattleRequestException(string code, string message) : E
 /// </summary>
 public sealed class MarchBattleService(
     NpgsqlDataSource dataSource,
-    BattleReportService reports, BattleCasualtyService casualties)
+    BattleReportService reports, BattleCasualtyService casualties,
+    ImmortalExperienceService? experience = null)
 {
     private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId, Guid TargetObjectId, string Mission, int Q, int R, DateTimeOffset JourneyStartedAt);
     private sealed record LoadedMarch(MarchHeader Header, BattleSquad Squad);
@@ -55,6 +56,8 @@ public sealed class MarchBattleService(
                 idempotencyKey, attacker.Squad, defender.Squad, result, cancellationToken);
             await casualties.ApplyAsync(reportId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            await (experience ?? new ImmortalExperienceService(dataSource))
+                .AwardBattleExperienceAsync(reportId, cancellationToken);
             return reportId;
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -94,6 +97,8 @@ public sealed class MarchBattleService(
             await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
             if (existing.Value.Winner == "attacker")
                 await GrantMonsterRewardsAsync(characterId, monsterObjectId, existing.Value.ReportId, cancellationToken);
+            await (experience ?? new ImmortalExperienceService(dataSource))
+                .AwardBattleExperienceAsync(existing.Value.ReportId, cancellationToken);
             return existing.Value.ReportId;
         }
 
@@ -179,6 +184,8 @@ public sealed class MarchBattleService(
 
         if (result.Winner == BattleSide.Attacker)
             await GrantMonsterRewardsAsync(characterId, monsterObjectId, reportId, cancellationToken);
+        await (experience ?? new ImmortalExperienceService(dataSource))
+            .AwardBattleExperienceAsync(reportId, cancellationToken);
 
         return reportId;
     }
