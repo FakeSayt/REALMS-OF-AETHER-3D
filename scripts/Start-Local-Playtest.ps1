@@ -13,7 +13,7 @@ if (-not $dotnet) {
 }
 
 $installedSdks = & dotnet --list-sdks
-if ($LASTEXITCODE -ne 0 -or -not ($installedSdks | Where-Object { $_ -match '^10\\.' })) {
+if ($LASTEXITCODE -ne 0 -or -not ($installedSdks | Where-Object { $_ -match '^10\.' })) {
     throw ".NET 10 SDK was not found. Install the .NET 10 SDK, then rerun this script."
 }
 
