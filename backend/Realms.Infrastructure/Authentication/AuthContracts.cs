@@ -13,4 +13,6 @@ public sealed class AuthRequestException(string code, string message) : Exceptio
     public string Code { get; } = code;
 }
 
-internal sealed class PasswordSubject;
+internal sealed class PasswordSubject
+{
+}
