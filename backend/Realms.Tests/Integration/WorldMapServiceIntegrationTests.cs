@@ -14,6 +14,53 @@ public sealed class WorldMapServiceIntegrationTests
 {
 
 
+
+    [Fact]
+    public async Task AdminCastleLevelOverrideKeepsCastleRowsConsistentAndRejectsUnsafeDowngrade()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new AdminService(dataSource);
+
+        var changed = await service.SetCastleLevelAsync(accountId, characterId, 10,
+            "Integration test progression adjustment");
+        Assert.Equal((short)1, changed.PreviousLevel);
+        Assert.Equal((short)10, changed.NewLevel);
+
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            await using var seed = new NpgsqlCommand("""
+                UPDATE character_buildings SET level = 6
+                 WHERE character_id = @character_id AND building_id = 'academy';
+                """, connection);
+            seed.Parameters.AddWithValue("character_id", characterId);
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync());
+        }
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetCastleLevelAsync(accountId, characterId, 5,
+                "Unsafe downgrade integration test"));
+
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            await using var verify = new NpgsqlCommand("""
+                SELECT pc.castle_level, b.level
+                  FROM player_characters pc
+                  JOIN character_buildings b ON b.character_id = pc.id AND b.building_id = 'main_castle'
+                 WHERE pc.id = @character_id;
+                """, connection);
+            verify.Parameters.AddWithValue("character_id", characterId);
+            await using var reader = await verify.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal((short)10, reader.GetInt16(0));
+            Assert.Equal((short)10, reader.GetInt16(1));
+        }
+    }
+
     [Fact]
     public async Task AdminCustomItemGrantCreatesInventoryAndIsIdempotent()
     {
