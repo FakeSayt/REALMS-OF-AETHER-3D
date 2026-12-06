@@ -43,4 +43,4 @@ The client scripts are committed, but no Unity Editor import, scene generation, 
 
 ## Immortal roster API client
 
-`Assets/Scripts/Account/ImmortalApiClient.cs` loads the authenticated character's server-authoritative Immortal roster from `GET /api/v1/characters/{characterId}/immortals`. It exposes roster-loaded and request-failed events for a future roster screen. This script has not yet been imported or exercised in Unity Editor.
+`Assets/Scripts/Account/ImmortalApiClient.cs` loads the authenticated character's server-authoritative Immortal roster from `GET /api/v1/characters/{characterId}/immortals` and submits skill upgrades to `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade`. The upgrade method accepts a caller-supplied idempotency key; reuse that same key when retrying the same command after a timeout. It exposes roster-loaded, skill-upgrade-completed and request-failed events for a future roster screen. This script has not yet been imported or exercised in Unity Editor.
