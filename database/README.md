@@ -27,8 +27,9 @@ Current migrations:
 19. 0019_troop_tiers_4_to_10.sql — adds T4-T10 for all four troop classes, Barracks level gates, initial scaling for combat stats/costs/training time, and inventory rows for existing characters.
 20. 0020_immortal_skill_progression.sql — adds six role-based skill paths (two skills per role), per-Immortal skill levels, automatic initialization for new Immortals, and safe backfill for existing collections.
 21. 0021_immortal_skill_upgrade_history.sql — adds immutable idempotency/audit records for transactional skill upgrades.
+22. 0022_immortal_experience_ledger.sql — adds exact-once battle XP grants per report, character and participating Immortal.
 
-Migrations 0001–0021 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0022 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - Troop progression now contains T1–T10 for infantry, cavalry, archers, and magic. T4–T10 stat, cost, and training curves are initial balance values and should be tuned using combat and economy telemetry.
