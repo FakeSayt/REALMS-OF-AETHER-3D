@@ -87,3 +87,16 @@ PostgreSQL persistence and email/password authentication are now wired into the 
 - Healing requires an active Hospital building (level 1+), enough wounded troops, available batch capacity, and sufficient Food/Gold. Completion returns healed troops to the healthy inventory.
 - The server charges resources and records the resource ledger, starts the queue, and completes due healing in database transactions. A character can have one active healing queue.
 - Initial balance values are configurable in `hospital_rules` (migration 0011); current values are provisional tuning defaults, not final game balance.
+
+
+## March battle simulation (core engine)
+
+The pure C# `Realms.Core.Military.BattleSimulator` runs deterministic, server-side auto-battles:
+
+- Five Immortals are validated and positioned as three front-row slots plus two back-row slots.
+- Troop groups and an optional Dragon join the March as separate combatants.
+- Front-row defenders protect the back row from ordinary attacks; back-row-capable attackers and Dragons can select targets behind the frontline.
+- Attack, defense, health, troop quantity, damage dealt/taken, survivors, round log, remaining power, and winner are returned in a battle report.
+- The simulation has a bounded round count and no client-controlled combat outcomes.
+
+This is the first combat-resolution slice. Persistent March dispatch, battle report storage, hospital casualty distribution, skills, elemental modifiers, and PvP matchmaking are separate upcoming integrations.
