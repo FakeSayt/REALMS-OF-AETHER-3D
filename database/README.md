@@ -23,12 +23,14 @@ Current migrations:
 15. 0015_monster_loot_rewards.sql — configurable resource loot and one-time monster reward claims.
 16. 0016_local_world_regions.sql — generate a radius-20 playable hex area and nearby PvE/resource objects around every character castle.
 17. 0017_march_gathering.sql — one-time gather claims for resource-node journeys.
+18. 0018_character_starter_immortals.sql — adds five common starter Immortals, assigns them to March I for new characters, and backfills existing characters with no Immortal collection.
 
-Migrations 0001–0017 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0018 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - The first troop seed contains T1–T3 for the four troop classes. T4–T10 remain data to be balanced and seeded.
 - Each new character receives five March records, with March I unlocked and Marches II–V locked until progression unlocks them.
+- Migration 0018 grants five common starter Immortals (Rowan, Darius, Mira, Sylvi, Orin) and fills March I. The exact starting lineup is initial game content and can be rebalanced in later data migrations.
 - March formation rows and dragon/Immortal ownership are constrained by database keys.
 - Troop allocation limits must be enforced inside a database transaction by the application; the schema stores the assignment ledger but does not itself enforce the aggregate allocation sum.
 - The application must validate that a March has a legal formation before dispatching it.
