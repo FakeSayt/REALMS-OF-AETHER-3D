@@ -16,7 +16,7 @@ public sealed class MarchBattleService(
     NpgsqlDataSource dataSource,
     BattleReportService reports, BattleCasualtyService casualties)
 {
-    private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId, int Q, int R);
+    private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId, Guid TargetObjectId, string Mission, int Q, int R);
     private sealed record LoadedMarch(MarchHeader Header, BattleSquad Squad);
 
     public async Task<Guid> ResolveAsync(
@@ -63,13 +63,157 @@ public sealed class MarchBattleService(
         }
     }
 
+    public async Task<Guid> ResolveMonsterAsync(
+        Guid accountId, Guid characterId, Guid marchId, Guid monsterObjectId,
+        string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var key = idempotencyKey?.Trim();
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 128)
+            throw new MarchBattleRequestException("invalid_idempotency_key", "A valid idempotency key is required.");
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await FindMonsterReportAsync(connection, transaction,
+            characterId, monsterObjectId, key, cancellationToken);
+        if (existing is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
+            if (existing.Value.Winner == "attacker")
+                await MarkMonsterDefeatedAsync(monsterObjectId, cancellationToken);
+            return existing.Value.ReportId;
+        }
+
+        var attacker = await LoadMarchAsync(connection, transaction, characterId,
+            marchId, accountId, true, cancellationToken);
+        if (attacker is null)
+            throw new MarchBattleRequestException("attacker_march_not_found",
+                "Attacking March was not found or has not arrived at its destination.");
+        if (attacker.Header.TargetObjectId != monsterObjectId
+            || attacker.Header.Mission is not ("attack" or "hunt"))
+            throw new MarchBattleRequestException("invalid_monster_target",
+                "This March was not dispatched to this monster for an attack or hunt.");
+
+        // Recheck after locking the March. A concurrent retry may have completed
+        // while this request was waiting for the same March row lock.
+        existing = await FindMonsterReportAsync(connection, transaction,
+            characterId, monsterObjectId, key, cancellationToken);
+        if (existing is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
+            if (existing.Value.Winner == "attacker")
+                await MarkMonsterDefeatedAsync(monsterObjectId, cancellationToken);
+            return existing.Value.ReportId;
+        }
+
+        string monsterName;
+        int monsterLevel;
+        await using (var monster = new NpgsqlCommand("""
+            SELECT display_name, level
+              FROM world_objects
+             WHERE id = @monster_id AND realm_id = @realm_id
+               AND object_type = 'monster' AND state = 'active'
+               AND q = @q AND r = @r
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            monster.Parameters.AddWithValue("monster_id", monsterObjectId);
+            monster.Parameters.AddWithValue("realm_id", attacker.Header.RealmId);
+            monster.Parameters.AddWithValue("q", attacker.Header.Q);
+            monster.Parameters.AddWithValue("r", attacker.Header.R);
+            await using var reader = await monster.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+                throw new MarchBattleRequestException("monster_not_found",
+                    "Monster is not active at this March's destination.");
+            monsterName = reader.GetString(0);
+            monsterLevel = reader.GetInt16(1);
+        }
+
+        var defender = CreateMonsterSquad(monsterObjectId, monsterName, monsterLevel);
+        var result = BattleSimulator.Simulate(attacker.Squad, defender);
+        var reportId = await reports.SaveAsync("pve", characterId, marchId,
+            null, null, "monster", monsterObjectId.ToString(), key,
+            attacker.Squad, defender, result, cancellationToken);
+        await casualties.ApplyAsync(reportId, cancellationToken);
+
+        if (result.Winner == BattleSide.Attacker)
+        {
+            await using var defeat = new NpgsqlCommand("""
+                UPDATE world_objects SET state = 'depleted'
+                 WHERE id = @monster_id AND state = 'active';
+                """, connection, transaction);
+            defeat.Parameters.AddWithValue("monster_id", monsterObjectId);
+            await defeat.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return reportId;
+    }
+
+    private static async Task<(Guid ReportId, string Winner)?> FindMonsterReportAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid characterId, Guid monsterObjectId, string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT id, winner_side
+              FROM battle_reports
+             WHERE attacker_character_id = @character_id
+               AND idempotency_key = @key
+               AND target_type = 'monster'
+               AND target_id = @target_id
+             LIMIT 1;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("key", idempotencyKey);
+        command.Parameters.AddWithValue("target_id", monsterObjectId.ToString());
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+        return (reader.GetGuid(0), reader.GetString(1));
+    }
+
+    private async Task MarkMonsterDefeatedAsync(
+        Guid monsterObjectId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            UPDATE world_objects SET state = 'depleted'
+             WHERE id = @monster_id AND object_type = 'monster' AND state = 'active';
+            """, connection);
+        command.Parameters.AddWithValue("monster_id", monsterObjectId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static BattleSquad CreateMonsterSquad(Guid monsterId, string name, int level)
+    {
+        var units = new List<BattleUnit>(5);
+        for (var slot = 1; slot <= 5; slot++)
+        {
+            var backRow = slot > 3;
+            units.Add(new BattleUnit(
+                $"monster:{monsterId:N}:{slot}",
+                slot == 1 ? name + " Alpha" : name + " Guard",
+                checked(24 + level * 13 + slot * 2),
+                checked(14 + level * 9),
+                checked(220 + level * 125),
+                backRow ? 1 : 2,
+                backRow ? BattleRow.Back : BattleRow.Front,
+                slot == 5));
+        }
+        var squad = new BattleSquad(units, Array.Empty<BattleUnit>());
+        squad.Validate();
+        return squad;
+    }
+
     private static async Task<LoadedMarch?> LoadMarchAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid characterId, Guid marchId, Guid? accountId, bool attacker,
         CancellationToken cancellationToken)
     {
         await using var headerCommand = new NpgsqlCommand("""
-            SELECT pc.realm_id, cm.dragon_id, j.target_q, j.target_r
+            SELECT pc.realm_id, cm.dragon_id, j.target_object_id, j.mission, j.target_q, j.target_r
               FROM character_marches cm
               JOIN player_characters pc ON pc.id = cm.character_id
               JOIN march_journeys j ON j.march_id = cm.id
@@ -92,7 +236,8 @@ public sealed class MarchBattleService(
         if (!await headerReader.ReadAsync(cancellationToken)) return null;
         var header = new MarchHeader(characterId, headerReader.GetGuid(0),
             headerReader.IsDBNull(1) ? null : headerReader.GetGuid(1),
-            headerReader.GetInt32(2), headerReader.GetInt32(3));
+            headerReader.GetGuid(2), headerReader.GetString(3),
+            headerReader.GetInt32(4), headerReader.GetInt32(5));
         await headerReader.DisposeAsync();
 
         var immortals = new List<BattleUnit>();
