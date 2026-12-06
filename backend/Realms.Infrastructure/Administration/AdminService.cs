@@ -40,6 +40,74 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
     }
 
+
+    public async Task<bool> ChangeRoleAsync(
+        Guid actorId, Guid targetAccountId, string role, bool grant,
+        string reason, CancellationToken ct = default)
+    {
+        var normalizedRole = role?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedRole is not ("owner" or "administrator" or "moderator" or "support" or "event_manager"))
+            throw new ArgumentException("Unsupported admin role.", nameof(role));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+        if (!grant && normalizedRole == "owner" && actorId == targetAccountId)
+            throw new InvalidOperationException("You cannot remove your own owner role.");
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var roleLock = new NpgsqlCommand("SELECT pg_advisory_xact_lock(731904221);", connection, transaction))
+            await roleLock.ExecuteNonQueryAsync(ct);
+
+        await using (var exists = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM accounts WHERE id = @id);", connection, transaction))
+        {
+            exists.Parameters.AddWithValue("id", targetAccountId);
+            if (!(bool)(await exists.ExecuteScalarAsync(ct) ?? false))
+                throw new KeyNotFoundException("Account not found.");
+        }
+
+        if (!grant && normalizedRole == "owner")
+        {
+            await using var owners = new NpgsqlCommand(
+                "SELECT count(*) FROM account_admin_roles WHERE role = 'owner';", connection, transaction);
+            var ownerCount = Convert.ToInt32(await owners.ExecuteScalarAsync(ct));
+            if (ownerCount <= 1)
+                throw new InvalidOperationException("The final owner role cannot be removed.");
+        }
+
+        int changed;
+        if (grant)
+        {
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO account_admin_roles(account_id, role, granted_by)
+                VALUES (@account, @role, @actor)
+                ON CONFLICT (account_id, role) DO NOTHING;
+                """, connection, transaction);
+            command.Parameters.AddWithValue("account", targetAccountId);
+            command.Parameters.AddWithValue("role", normalizedRole);
+            command.Parameters.AddWithValue("actor", actorId);
+            changed = await command.ExecuteNonQueryAsync(ct);
+        }
+        else
+        {
+            await using var command = new NpgsqlCommand("""
+                DELETE FROM account_admin_roles WHERE account_id = @account AND role = @role;
+                """, connection, transaction);
+            command.Parameters.AddWithValue("account", targetAccountId);
+            command.Parameters.AddWithValue("role", normalizedRole);
+            changed = await command.ExecuteNonQueryAsync(ct);
+        }
+
+        if (changed > 0)
+            await WriteAuditAsync(connection, transaction, actorId,
+                grant ? "admin.role_granted" : "admin.role_revoked",
+                "account", targetAccountId.ToString(), cleanReason,
+                System.Text.Json.JsonSerializer.Serialize(new { role = normalizedRole }), ct);
+        await transaction.CommitAsync(ct);
+        return changed > 0;
+    }
+
     public async Task<bool> HasRoleAsync(Guid accountId, string role, CancellationToken ct = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
