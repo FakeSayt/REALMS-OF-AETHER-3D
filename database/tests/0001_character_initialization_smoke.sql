@@ -28,6 +28,19 @@ BEGIN
         RAISE EXCEPTION 'Smoke test realm aether-001 was not seeded';
     END IF;
 
+
+    SELECT count(*) INTO row_count FROM item_definitions;
+    IF row_count <> 10 THEN
+        RAISE EXCEPTION 'Expected 10 seeded item definitions, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_items
+     WHERE character_id = test_character;
+    IF row_count <> 10 THEN
+        RAISE EXCEPTION 'Expected 10 initialized item inventory rows, found %', row_count;
+    END IF;
+
     SELECT count(*) INTO row_count
       FROM character_resources
      WHERE character_id = test_character;
