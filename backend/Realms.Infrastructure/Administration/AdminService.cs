@@ -10,6 +10,8 @@ public sealed record AdminResourceGrantResult(Guid CharacterId, string ResourceT
 public sealed record AdminItemDefinition(string Id, string DisplayName, string Description, string ItemType, long MaxStack, bool IsActive);
 public sealed record AdminItemGrantResult(Guid CharacterId, string ItemId, long Amount, long NewQuantity, bool AlreadyProcessed);
 public sealed record AdminCastleLevelResult(Guid CharacterId, short PreviousLevel, short NewLevel);
+public sealed record AdminTroopDefinition(string Id, string DisplayName, string TroopClass, short Tier, short BarracksLevelRequired);
+public sealed record AdminTroopGrantResult(Guid CharacterId, string TroopId, long Amount, long NewQuantity, bool AlreadyProcessed);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -524,6 +526,135 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             ct);
         await transaction.CommitAsync(ct);
         return new AdminCastleLevelResult(characterId, previousLevel, targetLevel);
+    }
+
+
+    public async Task<IReadOnlyList<AdminTroopDefinition>> GetTroopCatalogAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, display_name, troop_class, tier, barracks_level_required
+              FROM troop_definitions ORDER BY troop_class, tier;
+            """, connection);
+        var troops = new List<AdminTroopDefinition>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            troops.Add(new AdminTroopDefinition(reader.GetString(0), reader.GetString(1),
+                reader.GetString(2), reader.GetInt16(3), reader.GetInt16(4)));
+        return troops;
+    }
+
+    public async Task<AdminTroopGrantResult> GrantTroopsAsync(
+        Guid actorId, Guid characterId, string troopId, long amount,
+        string idempotencyKey, string reason, CancellationToken ct = default)
+    {
+        var id = troopId?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (id.Length is < 3 or > 64 || !System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9][a-z0-9_-]*$"))
+            throw new ArgumentException("Invalid troop ID.", nameof(troopId));
+        if (amount < 1 || amount > 100_000_000)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Troop grant must be between 1 and 100,000,000.");
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100)
+            throw new ArgumentException("Idempotency key must contain 8 to 100 characters.", nameof(idempotencyKey));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+        var ledgerKey = $"admin-troop-grant:{actorId:N}:{characterId:N}:{key}";
+        var ledgerReason = $"admin_troop_grant:{cleanReason}";
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var character = new NpgsqlCommand("""
+            SELECT id FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            character.Parameters.AddWithValue("character_id", characterId);
+            if (await character.ExecuteScalarAsync(ct) is null)
+                throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT character_id, troop_id, delta, reason
+              FROM troop_transactions WHERE idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId && reader.GetString(1) == id
+                    && reader.GetInt64(2) == amount && reader.GetString(3) == ledgerReason;
+                await reader.CloseAsync();
+                if (!same)
+                    throw new InvalidOperationException("This idempotency key was already used for a different troop grant.");
+                var existing = await ReadTroopQuantityAsync(connection, transaction, characterId, id, ct);
+                await transaction.CommitAsync(ct);
+                return new AdminTroopGrantResult(characterId, id, amount, existing, true);
+            }
+        }
+
+        await using (var definition = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM troop_definitions WHERE id = @id);", connection, transaction))
+        {
+            definition.Parameters.AddWithValue("id", id);
+            if (!(bool)(await definition.ExecuteScalarAsync(ct) ?? false))
+                throw new KeyNotFoundException("Troop definition not found.");
+        }
+
+        var current = await ReadTroopQuantityAsync(connection, transaction, characterId, id, ct);
+        if (current > long.MaxValue - amount)
+            throw new InvalidOperationException("Troop quantity would exceed the supported limit.");
+        var updated = current + amount;
+
+        await using (var update = new NpgsqlCommand("""
+            UPDATE character_troops SET quantity = @quantity, updated_at = now()
+             WHERE character_id = @character_id AND troop_id = @troop_id;
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue("quantity", updated);
+            update.Parameters.AddWithValue("character_id", characterId);
+            update.Parameters.AddWithValue("troop_id", id);
+            if (await update.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("Character troop inventory row is missing.");
+        }
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO troop_transactions
+                (character_id, troop_id, delta, reason, reference_id, idempotency_key)
+            VALUES (@character_id, @troop_id, @delta, @reason, @actor, @key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("troop_id", id);
+            ledger.Parameters.AddWithValue("delta", amount);
+            ledger.Parameters.AddWithValue("reason", ledgerReason);
+            ledger.Parameters.AddWithValue("actor", actorId);
+            ledger.Parameters.AddWithValue("key", ledgerKey);
+            await ledger.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "player.troops_granted",
+            "character", characterId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { troopId = id, amount, idempotencyKey = key }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminTroopGrantResult(characterId, id, amount, updated, false);
+    }
+
+    private static async Task<long> ReadTroopQuantityAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid characterId,
+        string troopId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT quantity FROM character_troops
+             WHERE character_id = @character_id AND troop_id = @troop_id
+             FOR UPDATE;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("troop_id", troopId);
+        var result = await command.ExecuteScalarAsync(ct);
+        return result is long quantity ? quantity
+            : throw new InvalidOperationException("Character troop inventory row is missing.");
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
