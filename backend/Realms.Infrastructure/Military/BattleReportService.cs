@@ -4,7 +4,7 @@ using Realms.Core.Military;
 
 namespace Realms.Infrastructure.Military;
 
-public sealed record BattleReportSummary(
+public sealed record BattleReportDetail(\n    Guid Id, string BattleType, string WinnerSide, short Rounds,\n    Guid AttackerCharacterId, Guid? DefenderCharacterId,\n    Guid? AttackerMarchId, Guid? DefenderMarchId, short BattleVersion,\n    long AttackerPowerRemaining, long DefenderPowerRemaining,\n    JsonElement AttackerSnapshot, JsonElement DefenderSnapshot,\n    JsonElement RoundLog, DateTimeOffset CreatedAt);\n\npublic sealed record BattleReportSummary(
     Guid Id, string BattleType, string WinnerSide, Guid AttackerCharacterId,
     Guid? DefenderCharacterId, int Rounds, DateTimeOffset CreatedAt);
 
@@ -136,4 +136,46 @@ public sealed class BattleReportService(NpgsqlDataSource dataSource)
                 reader.GetInt16(5), reader.GetFieldValue<DateTimeOffset>(6)));
         return reports;
     }
+
+    public async Task<BattleReportDetail?> GetDetailAsync(
+        Guid accountId, Guid characterId, Guid reportId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT br.id, br.battle_type, br.winner_side, br.rounds,
+                   br.attacker_character_id, br.defender_character_id,
+                   br.attacker_march_id, br.defender_march_id,
+                   br.battle_version, br.attacker_power_remaining,
+                   br.defender_power_remaining, br.attacker_snapshot,
+                   br.defender_snapshot, br.round_log, br.created_at
+              FROM battle_reports br
+             WHERE br.id = @report_id
+               AND (br.attacker_character_id = @character_id
+                    OR br.defender_character_id = @character_id)
+               AND EXISTS (
+                   SELECT 1 FROM player_characters pc
+                    WHERE pc.id = @character_id AND pc.account_id = @account_id
+                      AND pc.deleted_at IS NULL)
+            """, connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("account_id", accountId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+
+        using var attacker = JsonDocument.Parse(reader.GetString(11));
+        using var defender = JsonDocument.Parse(reader.GetString(12));
+        using var rounds = JsonDocument.Parse(reader.GetString(13));
+        return new BattleReportDetail(
+            reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
+            reader.GetInt16(3), reader.GetGuid(4),
+            reader.IsDBNull(5) ? null : reader.GetGuid(5),
+            reader.IsDBNull(6) ? null : reader.GetGuid(6),
+            reader.IsDBNull(7) ? null : reader.GetGuid(7),
+            reader.GetInt16(8), reader.GetInt64(9), reader.GetInt64(10),
+            attacker.RootElement.Clone(), defender.RootElement.Clone(),
+            rounds.RootElement.Clone(), reader.GetFieldValue<DateTimeOffset>(14));
+    }
+
 }
