@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -36,11 +37,23 @@ namespace RealmsOfAether.Client
         public ImmortalSkillStateDto[] skills;
     }
 
+    [Serializable]
+    public sealed class ImmortalSkillUpgradeResultDto
+    {
+        public string immortalId;
+        public string skillId;
+        public int previousLevel;
+        public int newLevel;
+        public long goldCost;
+        public bool alreadyProcessed;
+    }
+
     /// <summary>Loads the server-authoritative Immortal roster and role skill progress.</summary>
     public sealed class ImmortalApiClient : MonoBehaviour
     {
         public event Action<ImmortalRosterEntryDto[]> RosterLoaded;
         public event Action<string> RequestFailed;
+        public event Action<ImmortalSkillUpgradeResultDto> SkillUpgradeCompleted;
 
         public void LoadRoster()
         {
@@ -59,6 +72,71 @@ namespace RealmsOfAether.Client
 
             var path = "/api/v1/characters/" + Uri.EscapeDataString(GameSession.ActiveCharacterId) + "/immortals/";
             StartCoroutine(Load(baseUrl + path));
+        }
+
+        /// <summary>
+        /// Sends a server-authoritative skill upgrade. Reuse the same idempotencyKey
+        /// when retrying the same command after a timeout or connection failure.
+        /// </summary>
+        public void UpgradeSkill(string immortalId, string skillId, string idempotencyKey)
+        {
+            if (!GameSession.IsAuthenticated || string.IsNullOrWhiteSpace(GameSession.ActiveCharacterId))
+            {
+                RequestFailed?.Invoke("Log in and select a character before upgrading an Immortal skill.");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(immortalId) || string.IsNullOrWhiteSpace(skillId)
+                || string.IsNullOrWhiteSpace(idempotencyKey))
+            {
+                RequestFailed?.Invoke("Immortal id, skill id and idempotency key are required.");
+                return;
+            }
+
+            var baseUrl = (GameSession.ApiBaseUrl ?? string.Empty).TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                RequestFailed?.Invoke("Set the backend API URL first.");
+                return;
+            }
+
+            var path = "/api/v1/characters/" + Uri.EscapeDataString(GameSession.ActiveCharacterId)
+                + "/immortals/" + Uri.EscapeDataString(immortalId)
+                + "/skills/" + Uri.EscapeDataString(skillId) + "/upgrade";
+            var payload = JsonUtility.ToJson(new UpgradeImmortalSkillRequest { idempotencyKey = idempotencyKey });
+            StartCoroutine(Upgrade(baseUrl + path, payload));
+        }
+
+        private IEnumerator Upgrade(string url, string payload)
+        {
+            using (var request = new UnityWebRequest(url, "POST"))
+            {
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(payload));
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "application/json");
+                request.SetRequestHeader("Authorization", "Bearer " + GameSession.AccessToken);
+                yield return request.SendWebRequest();
+
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    var detail = request.downloadHandler == null ? request.error : request.downloadHandler.text;
+                    RequestFailed?.Invoke("Immortal skill upgrade API " + request.responseCode + ": " + detail);
+                    yield break;
+                }
+
+                var result = JsonUtility.FromJson<ImmortalSkillUpgradeResultDto>(request.downloadHandler.text);
+                if (result == null)
+                {
+                    RequestFailed?.Invoke("Immortal skill upgrade API returned an invalid response.");
+                    yield break;
+                }
+                SkillUpgradeCompleted?.Invoke(result);
+            }
+        }
+
+        [Serializable]
+        private sealed class UpgradeImmortalSkillRequest
+        {
+            public string idempotencyKey;
         }
 
         private IEnumerator Load(string url)
