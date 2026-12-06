@@ -91,8 +91,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - New CastleApiClient loads server castle state and starts building upgrades; temporary HUD displays resources, building levels and construction queue count.
 - GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
 - WorldMapApiClient can configure itself from the authenticated GameSession and load the owned character's five March slots.
-- AccountPrototypeHud now lists active server world targets and Marches, dispatches hunt/gather/scout missions, refreshes journey status, resolves monster battles at the destination, gathers resources, returns Marches, and displays the saved battle winner/round summary. It also loads the Immortal roster, displays stats/skills, submits skill upgrades and refreshes Gold/roster state. This is a functional development HUD flow in source, not yet validated in Unity Editor.
-- WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
+- AccountPrototypeHud now lists active server world targets and Marches, dispatches mission-specific hunt/gather/scout commands, restores in-progress journeys after login/character selection, refreshes journey status, prevents duplicate PvE button use, resolves monster battles at the destination, gathers resources, returns Marches, and displays the saved battle winner/round summary. It loads the Immortal roster, displays stats/skills, submits skill upgrades, and refreshes XP, resources and map state after rewards. The renderer replaces the offline preview with server-rendered hex tiles and world objects. This is a functional development HUD flow in source, not yet validated in Unity Editor.
+- WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene. Offline preview geometry is grouped and hidden after the server map loads.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
 ## Recent hardening completed (source committed; backend CI verified at commit 31660176)
@@ -101,6 +101,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Added Unity development HUD controls for selecting server map targets, choosing an unlocked idle March, dispatching hunt/gather/scout missions, refreshing travel status, resolving PvE monsters, gathering resources and returning.
 - Added battle report detail retrieval and a HUD summary for the authoritative winner, battle type, rounds and remaining power after a PvE resolution.
 - Added Immortal roster/skill controls to the Unity development HUD and wired the Immortal API client into the generated world map scene.
+- Added active-March restoration after login/character switching, mission-specific journey actions, duplicate PvE action prevention, and automatic UI refresh after battle XP/rewards and resource gathering.
+- Replaced runtime round-cylinder map tiles with a cached shared pointy-top hex-prism mesh and hide the local greybox preview after the first successful server map response.
 - Added a PostgreSQL integration test for March overview ownership and five-slot initialization. Added [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) with local database/API/Unity setup and a vertical-slice checklist.
 - Corrected the execute-skill test: total battle damage is not a valid assertion because the simulator caps damage at remaining target HP; the test now asserts that an attacker actually produces a boosted low-health hit. CI run 47659405887 passed all 48 tests.
 
