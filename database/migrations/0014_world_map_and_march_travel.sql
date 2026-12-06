@@ -84,6 +84,11 @@ SELECT id, realm_id, nextval('realm_spawn_coordinate_seq')::INTEGER, 0
   FROM player_characters
 ON CONFLICT (character_id) DO NOTHING;
 
+INSERT INTO world_tiles (realm_id, q, r, terrain)
+SELECT realm_id, q, r, 'plains'
+  FROM character_world_positions
+ON CONFLICT DO NOTHING;
+
 INSERT INTO world_objects
     (realm_id, object_type, display_name, q, r, owner_character_id)
 SELECT p.realm_id, 'castle', c.nickname || '''s Castle', p.q, p.r, c.id
