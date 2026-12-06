@@ -201,8 +201,6 @@ public sealed class WorldMapServiceIntegrationTests
     }
 
     [Fact]
-
-    [Fact]
     public async Task AdminTroopAllocationChangesAreAuditedIdempotentAndRespectHealthyArmy()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
