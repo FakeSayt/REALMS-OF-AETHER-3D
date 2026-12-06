@@ -58,15 +58,15 @@ DECLARE
 BEGIN
     spawn_q := nextval('realm_spawn_coordinate_seq')::INTEGER;
     INSERT INTO world_tiles (realm_id, q, r, terrain)
-    VALUES (NEW.realm_id, spawn_q, 0, 'plains')
+    VALUES (NEW.realm_id, spawn_q, 1000, 'plains')
     ON CONFLICT DO NOTHING;
 
     INSERT INTO character_world_positions (character_id, realm_id, q, r)
-    VALUES (NEW.id, NEW.realm_id, spawn_q, 0);
+    VALUES (NEW.id, NEW.realm_id, spawn_q, 1000);
 
     INSERT INTO world_objects
         (realm_id, object_type, display_name, q, r, owner_character_id)
-    VALUES (NEW.realm_id, 'castle', NEW.nickname || '''s Castle', spawn_q, 0, NEW.id)
+    VALUES (NEW.realm_id, 'castle', NEW.nickname || '''s Castle', spawn_q, 1000, NEW.id)
     RETURNING id INTO castle_id;
 
     RETURN NEW;
@@ -80,7 +80,7 @@ EXECUTE FUNCTION initialize_character_world_position();
 
 -- Give characters that existed before this migration a persistent castle location.
 INSERT INTO character_world_positions (character_id, realm_id, q, r)
-SELECT id, realm_id, nextval('realm_spawn_coordinate_seq')::INTEGER, 0
+SELECT id, realm_id, nextval('realm_spawn_coordinate_seq')::INTEGER, 1000
   FROM player_characters
 ON CONFLICT (character_id) DO NOTHING;
 
@@ -136,25 +136,25 @@ SELECT id, q, r,
             WHEN (q - r) % 11 = 0 THEN 'mountain'
             ELSE 'plains' END
   FROM realms
- CROSS JOIN generate_series(-20, 20) AS qs(q)
- CROSS JOIN generate_series(-20, 20) AS rs(r)
- WHERE abs(q + r) <= 20;
+ CROSS JOIN generate_series(980, 1020) AS qs(q)
+ CROSS JOIN generate_series(980, 1020) AS rs(r)
+ WHERE abs((q - 1000) + (r - 1000)) <= 20;
 
 INSERT INTO world_objects
     (realm_id, object_type, display_name, q, r, level, resource_type, resource_amount)
-SELECT id, 'monster', 'Shadow Wolf Pack', 3, 2, 1, NULL, NULL FROM realms
+SELECT id, 'monster', 'Shadow Wolf Pack', 1003, 1002, 1, NULL, NULL FROM realms
 UNION ALL
-SELECT id, 'monster', 'Fire Golem', -4, 3, 3, NULL, NULL FROM realms
+SELECT id, 'monster', 'Fire Golem', 996, 1003, 3, NULL, NULL FROM realms
 UNION ALL
-SELECT id, 'monster', 'Ice Giant', 7, -5, 5, NULL, NULL FROM realms
+SELECT id, 'monster', 'Ice Giant', 1007, 995, 5, NULL, NULL FROM realms
 UNION ALL
-SELECT id, 'resource_node', 'Food Grove', 2, -3, 1, 'food', 50000 FROM realms
+SELECT id, 'resource_node', 'Food Grove', 1002, 997, 1, 'food', 50000 FROM realms
 UNION ALL
-SELECT id, 'resource_node', 'Ancient Sawmill', -5, -2, 1, 'wood', 50000 FROM realms
+SELECT id, 'resource_node', 'Ancient Sawmill', 995, 998, 1, 'wood', 50000 FROM realms
 UNION ALL
-SELECT id, 'resource_node', 'Stone Quarry', 6, 4, 1, 'stone', 50000 FROM realms
+SELECT id, 'resource_node', 'Stone Quarry', 1006, 1004, 1, 'stone', 50000 FROM realms
 UNION ALL
-SELECT id, 'ruin', 'Forgotten Ruins', -8, 6, 2, NULL, NULL FROM realms
+SELECT id, 'ruin', 'Forgotten Ruins', 992, 1006, 2, NULL, NULL FROM realms
 ON CONFLICT (realm_id, q, r) DO NOTHING;
 
 COMMIT;
