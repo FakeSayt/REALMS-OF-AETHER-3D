@@ -768,6 +768,44 @@ adminRoutes.MapPost("/characters/{characterId:guid}/castle-level", async (Guid c
     }
 });
 
+
+adminRoutes.MapGet("/troops", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetTroopCatalogAsync(ct));
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/troops/grant", async (Guid characterId,
+    AdminGrantTroopsRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.GrantTroopsAsync(actor.AccountId, characterId,
+            request.TroopId, request.Amount, request.IdempotencyKey, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { error = "troop_or_character_not_found", message = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "troop_grant_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_troop_grant", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -841,3 +879,5 @@ internal sealed record AdminCreateItemRequest(string Id, string DisplayName, str
 internal sealed record AdminGrantItemsRequest(string ItemId, long Amount, string IdempotencyKey, string Reason);
 
 internal sealed record AdminSetCastleLevelRequest(short TargetLevel, string Reason);
+
+internal sealed record AdminGrantTroopsRequest(string TroopId, long Amount, string IdempotencyKey, string Reason);
