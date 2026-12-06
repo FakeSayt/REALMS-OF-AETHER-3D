@@ -8,25 +8,22 @@
 *.sln.docstates
 TestResults/
 
-# Unity
-[Ll]ibrary/
-[Tt]emp/
-[Oo]bj/
-[Bb]uild/
-[Bb]uilds/
-[Ll]ogs/
-[Uu]ser[Ss]ettings/
-MemoryCaptures/
-Recordings/
-*.csproj
-*.sln
-*.unityproj
-*.suo
-*.tmp
-*.user
-*.pidb
+# Unity generated files
+unity-client/[Ll]ibrary/
+unity-client/[Tt]emp/
+unity-client/[Oo]bj/
+unity-client/[Bb]uild/
+unity-client/[Bb]uilds/
+unity-client/[Ll]ogs/
+unity-client/[Uu]ser[Ss]ettings/
+unity-client/MemoryCaptures/
+unity-client/Recordings/
+unity-client/**/*.csproj
+unity-client/**/*.sln
+unity-client/**/*.unityproj
 *.booproj
 *.svd
+*.pidb
 *.pdb
 *.mdb
 *.opendb
