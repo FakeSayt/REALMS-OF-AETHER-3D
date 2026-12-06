@@ -304,7 +304,8 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using var command = new NpgsqlCommand("""
             SELECT j.id, j.march_id, j.mission, j.state, j.target_object_id,
-                   o.display_name, j.distance_hexes, j.started_at, j.arrives_at, j.returned_at
+                   o.display_name, j.origin_q, j.origin_r, j.target_q, j.target_r,
+                   j.distance_hexes, j.started_at, j.arrives_at, j.returned_at
               FROM march_journeys j
               JOIN player_characters c ON c.id = j.character_id
               JOIN world_objects o ON o.id = j.target_object_id
