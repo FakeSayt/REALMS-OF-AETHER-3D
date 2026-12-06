@@ -28,8 +28,10 @@ Current migrations:
 20. 0020_immortal_skill_progression.sql — adds six role-based skill paths (two skills per role), per-Immortal skill levels, automatic initialization for new Immortals, and safe backfill for existing collections.
 21. 0021_immortal_skill_upgrade_history.sql — adds immutable idempotency/audit records for transactional skill upgrades.
 22. 0022_immortal_experience_ledger.sql — adds exact-once battle XP grants per report, character and participating Immortal.
+23. 0023_admin_rbac_and_chat.sql — admin roles, append-only audit log and realm chat.
+24. 0024_item_inventory_and_ledger.sql — item definitions, starter item catalog, per-character inventory and item transaction ledger.
 
-Migrations 0001–0022 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0024 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - Troop progression now contains T1–T10 for infantry, cavalry, archers, and magic. T4–T10 stat, cost, and training curves are initial balance values and should be tuned using combat and economy telemetry.
