@@ -39,3 +39,8 @@ The client scripts are committed, but no Unity Editor import, scene generation, 
 ## Castle API and construction prototype
 
 `CastleApiClient` loads the selected character's server-authoritative castle state and starts building upgrades using a fresh idempotency key. The temporary AccountPrototypeHud displays castle level, resource balances, building levels and active construction queue count. The generated world-map scene attaches this client automatically. The server remains authoritative for costs, queue slots, completion times and building levels.
+
+
+## Immortal roster API client
+
+`Assets/Scripts/Account/ImmortalApiClient.cs` loads the authenticated character's server-authoritative Immortal roster from `GET /api/v1/characters/{characterId}/immortals`. It exposes roster-loaded and request-failed events for a future roster screen. This script has not yet been imported or exercised in Unity Editor.
