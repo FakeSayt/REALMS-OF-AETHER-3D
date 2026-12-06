@@ -8,6 +8,16 @@ using RealmsOfAether.Client;
 namespace RealmsOfAether.Client.World
 {
     [Serializable]
+    public sealed class MarchOverviewDto
+    {
+        public string id;
+        public int marchNumber;
+        public string displayName;
+        public bool isUnlocked;
+        public string status;
+    }
+
+    [Serializable]
     public sealed class WorldMapTileDto
     {
         public int q;
@@ -110,6 +120,7 @@ namespace RealmsOfAether.Client.World
         [SerializeField] private string characterId;
         [SerializeField] private string accessToken;
 
+        public event Action<MarchOverviewDto[]> MarchesLoaded;
         public event Action<WorldMapResponseDto> MapLoaded;
         public event Action<MarchJourneyResponseDto> JourneyUpdated;
         public event Action<BattleReportResponseDto> BattleResolved;
@@ -133,6 +144,14 @@ namespace RealmsOfAether.Client.World
 
             Configure(GameSession.ApiBaseUrl, GameSession.ActiveCharacterId, GameSession.AccessToken);
             return true;
+        }
+
+        public void LoadMarches()
+        {
+            if (!IsConfigured()) return;
+            var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId) + "/world/marches";
+            StartCoroutine(Send("GET", path, null,
+                response => MarchesLoaded?.Invoke(JsonArrayUtility.FromJson<MarchOverviewDto>(response))));
         }
 
         public void LoadMap(int radius = 12)
