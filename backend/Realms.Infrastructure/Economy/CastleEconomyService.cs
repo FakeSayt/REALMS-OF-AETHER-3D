@@ -91,8 +91,11 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
         var castleLevel = await LockOwnedCharacterAsync(connection, transaction, accountId, characterId, cancellationToken)
             ?? throw new EconomyRequestException("character_not_found", "Character was not found.");
 
+        // Idempotency is scoped to the character; the ledger key itself is globally unique.
+        var scopedIdempotencyKey = $"{characterId:N}:{idempotencyKey}";
+
         // Replaying the same command returns its original result, even if it has completed.
-        var prior = await FindPriorCommandAsync(connection, transaction, characterId, idempotencyKey, cancellationToken);
+        var prior = await FindPriorCommandAsync(connection, transaction, characterId, scopedIdempotencyKey, cancellationToken);
         if (prior is not null)
         {
             await transaction.CommitAsync(cancellationToken);
@@ -148,7 +151,7 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
             throw new EconomyRequestException("construction_queues_full", "All 3 construction queues are currently occupied.");
 
         await PersistSpendAsync(connection, transaction, characterId, wallet, afterSpend,
-            quote.Cost, idempotencyKey, cancellationToken);
+            quote.Cost, scopedIdempotencyKey, cancellationToken);
 
         var queueId = Guid.NewGuid();
         var completesAt = now.Add(quote.Duration);
@@ -172,7 +175,7 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
             insert.Parameters.AddWithValue("wood", quote.Cost.Wood);
             insert.Parameters.AddWithValue("stone", quote.Cost.Stone);
             insert.Parameters.AddWithValue("gold", quote.Cost.Gold);
-            insert.Parameters.AddWithValue("idempotency_key", idempotencyKey);
+            insert.Parameters.AddWithValue("idempotency_key", scopedIdempotencyKey);
             await insert.ExecuteNonQueryAsync(cancellationToken);
         }
 
