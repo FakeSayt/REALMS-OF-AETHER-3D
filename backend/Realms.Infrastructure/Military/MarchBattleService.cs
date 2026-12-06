@@ -98,7 +98,7 @@ public sealed class MarchBattleService(
         // Recheck after locking the March. A concurrent retry may have completed
         // while this request was waiting for the same March row lock.
         existing = await FindMonsterReportAsync(connection, transaction,
-            characterId, monsterObjectId, key, cancellationToken);
+            characterId, marchId, monsterObjectId, key, cancellationToken);
         if (existing is not null)
         {
             await transaction.CommitAsync(cancellationToken);
