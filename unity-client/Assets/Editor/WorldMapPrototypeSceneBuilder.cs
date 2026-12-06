@@ -1,3 +1,4 @@
+using RealmsOfAether.Client;
 using RealmsOfAether.Client.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -68,6 +69,31 @@ namespace RealmsOfAether.Editor
             var hud = new GameObject("World Map Prototype HUD");
             hud.AddComponent<WorldMapPrototypeHud>();
 
+            // Development-only account flow and server-backed map renderer.
+            var accountApi = hud.AddComponent<AccountApiClient>();
+            var worldApi = hud.AddComponent<WorldMapApiClient>();
+            var serverRenderer = hud.AddComponent<WorldMapRuntimeRenderer>();
+            var marchToken = CreatePrimitive("Server March Token", PrimitiveType.Capsule,
+                Vector3.up * 0.6f, new Vector3(0.55f, 0.65f, 0.55f), resource);
+            var marchAnimator = marchToken.AddComponent<MarchJourneyAnimator>();
+            var marchBinding = hud.AddComponent<WorldMapMarchBinding>();
+            var accountHud = hud.AddComponent<AccountPrototypeHud>();
+
+            SetReference(serverRenderer, "apiClient", worldApi);
+            SetReference(serverRenderer, "plainsMaterial", plains);
+            SetReference(serverRenderer, "forestMaterial", forest);
+            SetReference(serverRenderer, "mountainMaterial", mountain);
+            SetReference(serverRenderer, "waterMaterial", water);
+            SetReference(serverRenderer, "castleMaterial", stone);
+            SetReference(serverRenderer, "monsterMaterial", monster);
+            SetReference(serverRenderer, "resourceMaterial", resource);
+            SetReference(serverRenderer, "ruinMaterial", ruin);
+            SetReference(marchBinding, "apiClient", worldApi);
+            SetReference(marchBinding, "marchAnimator", marchAnimator);
+            SetReference(accountHud, "accountApi", accountApi);
+            SetReference(accountHud, "worldApi", worldApi);
+            SetReference(accountHud, "worldRenderer", serverRenderer);
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -122,7 +148,7 @@ namespace RealmsOfAether.Editor
             marker.GetComponent<Renderer>().sharedMaterial = material;
         }
 
-        private static void CreatePrimitive(string name, PrimitiveType type,
+        private static GameObject CreatePrimitive(string name, PrimitiveType type,
             Vector3 position, Vector3 scale, Material material)
         {
             var item = GameObject.CreatePrimitive(type);
@@ -130,6 +156,20 @@ namespace RealmsOfAether.Editor
             item.transform.position = position;
             item.transform.localScale = scale;
             item.GetComponent<Renderer>().sharedMaterial = material;
+            return item;
+        }
+
+        private static void SetReference(Object target, string propertyName, Object value)
+        {
+            var serialized = new SerializedObject(target);
+            var property = serialized.FindProperty(propertyName);
+            if (property == null)
+            {
+                Debug.LogWarning("Serialized field not found: " + propertyName);
+                return;
+            }
+            property.objectReferenceValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Material Material(string name, Color color)
