@@ -85,6 +85,9 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             }
         }
 
+        if (!grant && normalizedRole == "owner" && actorId == targetAccountId)
+            throw new InvalidOperationException("You cannot revoke your own owner role.");
+
         if (!grant && normalizedRole == "owner")
         {
             await using var owners = new NpgsqlCommand(
