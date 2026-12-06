@@ -279,6 +279,26 @@ researchRoutes.MapPost("/{researchId}/start", async (
 var immortalRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/immortals")
     .WithTags("Immortals");
 
+immortalRoutes.MapPost("/{immortalId:guid}/skills/{skillId}/upgrade", async (
+    Guid characterId, Guid immortalId, string skillId, UpgradeImmortalSkillRequest request,
+    HttpContext context, ImmortalSkillUpgradeService upgrades, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        return Results.Ok(await upgrades.UpgradeSkillAsync(account.AccountId, characterId,
+            immortalId, skillId, request.IdempotencyKey, cancellationToken));
+    }
+    catch (ImmortalProgressionRequestException exception)
+    {
+        var status = exception.Code == "character_not_found" ? StatusCodes.Status404NotFound
+            : exception.Code is "insufficient_gold" or "immortal_level_requirement"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 immortalRoutes.MapGet("/", async (
     Guid characterId, HttpContext context, ImmortalProgressionService immortals,
     CancellationToken cancellationToken) =>
@@ -557,3 +577,5 @@ internal sealed record ResolveMarchBattleRequest(Guid AttackerMarchId, Guid Defe
 public sealed record DispatchMarchRequest(Guid TargetObjectId, string Mission, string IdempotencyKey);
 
 public sealed record ResolveMonsterBattleRequest(Guid AttackerMarchId, Guid MonsterObjectId, string IdempotencyKey);
+
+internal sealed record UpgradeImmortalSkillRequest(string IdempotencyKey);
