@@ -103,6 +103,8 @@ Apply in ascending order to a new disposable/local DB:
 - 0022 exact-once Immortal battle experience ledger
 - 0023 admin RBAC, append-only audit log and realm chat
 - 0024 item catalog, per-character inventory and item transaction ledger
+- 0025 troop inventory transaction ledger for admin grants
+- 0026 realm-scoped timed chat mutes
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
@@ -117,10 +119,10 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 ### Admin console and chat
 - API-hosted development console: `/admin/`; source page: `admin-web/index.html`.
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
-- Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), world chat, `/help`, role-gated `/announce`.
-- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, audit and idempotency. Resource/item grants and custom item creation require owner/administrator; player search supports owner/administrator/support.
-- Item effects/consumption are not wired into gameplay. Not yet implemented: player progression edits, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
-- Latest backend CI run: 47666709939, commit 7f2adf62e5180f6573651514623747b347f3c852, success: migrations 0001–0024, schema smoke checks, .NET Release build and all 50 tests. This does not compile Unity or verify the web UI in a real browser.
+- Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
+- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants and Castle level override, with audit and idempotency. Resource/item/troop grants and custom item creation require owner/administrator; player search supports owner/administrator/support.
+- Item effects/consumption are not wired into gameplay. Not yet implemented: Immortal/Dragon progression edits, troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
+- Latest backend CI run: 47667759859, commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5, success: migrations 0001–0026, schema smoke checks, .NET Release build and all 55 tests. This does not compile Unity or verify the web UI in a real browser.
 
 
 ### Admin inventory and progression tools
@@ -132,7 +134,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 
 ### Chat moderation
 - Migration 0026 creates realm-scoped timed mutes.
-- `/mute <nickname> <minutes> <reason>` and `/unmute <nickname> <reason>` are restricted to owner/administrator/moderator, protect staff accounts, and write audit events. The backend checks mute expiry on every chat send.
+- `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator, protect owner/administrator accounts, and write audit events. Mutes are realm-scoped, expire automatically and are enforced on every chat send.
 
 ### Unity
 - Project: unity-client/
@@ -162,6 +164,8 @@ Always check for a newer run.
 
 - Migration 0023: `database/migrations/0023_admin_rbac_and_chat.sql` adds RBAC role assignments, admin audit log and realm chat messages.
 - Migration 0024: `database/migrations/0024_item_inventory_and_ledger.sql` adds the item catalog, 10 seeded items, per-character inventory, initialization trigger and item transaction ledger.
+- Migration 0025: `database/migrations/0025_troop_inventory_ledger.sql` adds an idempotent troop grant ledger.
+- Migration 0026: `database/migrations/0026_realm_chat_moderation.sql` adds realm-scoped timed chat mutes.
 - Admin services: `backend/Realms.Infrastructure/Administration/`; chat service: `backend/Realms.Infrastructure/Chat/ChatService.cs`.
 - API admin endpoints: `GET /api/v1/admin/me`, `GET /api/v1/admin/audit`.
 - API chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`.
