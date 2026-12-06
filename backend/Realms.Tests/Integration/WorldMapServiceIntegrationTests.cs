@@ -150,6 +150,56 @@ public sealed class WorldMapServiceIntegrationTests
 
 
 
+
+    [Fact]
+    public async Task AdminGameEventSchedulingHasAuditedStateTransitions()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, _, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new AdminService(dataSource);
+        var slug = "event-" + Guid.NewGuid().ToString("N")[..8];
+        var startsAt = DateTimeOffset.UtcNow.AddDays(1);
+        var endsAt = startsAt.AddDays(2);
+
+        var created = await service.CreateGameEventAsync(accountId, slug, "Integration Event",
+            "A scheduled event used by automated tests.", "custom", startsAt, endsAt,
+            "Integration test event creation");
+        Assert.Equal("draft", created.Status);
+
+        var scheduled = await service.UpdateGameEventAsync(accountId, created.Id, "scheduled",
+            startsAt, endsAt, "Integration test event schedule");
+        Assert.Equal("scheduled", scheduled.Status);
+
+        var activeStart = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var activeEnd = DateTimeOffset.UtcNow.AddHours(1);
+        var active = await service.UpdateGameEventAsync(accountId, created.Id, "active",
+            activeStart, activeEnd, "Integration test event activation");
+        Assert.Equal("active", active.Status);
+
+        var ended = await service.UpdateGameEventAsync(accountId, created.Id, "ended",
+            activeStart.AddHours(-2), activeStart.AddHours(-1), "Integration test event completion");
+        Assert.Equal("ended", ended.Status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateGameEventAsync(accountId, created.Id, "active",
+                activeStart, activeEnd, "Integration test invalid event transition"));
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND target_type = 'event'
+               AND target_id = @event_id
+               AND action IN ('event.created','event.updated');
+            """, connection);
+        audit.Parameters.AddWithValue("actor", accountId);
+        audit.Parameters.AddWithValue("event_id", created.Id.ToString());
+        Assert.Equal(4, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     [Fact]
     public async Task AdminAnalyticsSnapshotReturnsOperationalDatabaseCounts()
     {
