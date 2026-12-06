@@ -130,6 +130,10 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Item consumption and actual gameplay effects are not implemented.
 - The admin console source and API-hosted copy must be kept synchronized.
 
+### Chat moderation
+- Migration 0026 creates realm-scoped timed mutes.
+- `/mute <nickname> <minutes> <reason>` and `/unmute <nickname> <reason>` are restricted to owner/administrator/moderator, protect staff accounts, and write audit events. The backend checks mute expiry on every chat send.
+
 ### Unity
 - Project: unity-client/
 - ProjectVersion.txt: Unity 6000.0.0f1
