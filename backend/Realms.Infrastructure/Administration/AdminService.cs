@@ -81,6 +81,60 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         return results;
     }
 
+
+    public async Task SetPlayerStatusAsync(Guid actorId, Guid targetAccountId, string status, string reason, CancellationToken ct = default)
+    {
+        if (status is not ("active" or "locked"))
+            throw new ArgumentException("Status must be active or locked.", nameof(status));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length < 5 || cleanReason.Length > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+        if (actorId == targetAccountId && status == "locked")
+            throw new InvalidOperationException("You cannot lock your own administrator session.");
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var target = new NpgsqlCommand("""
+            SELECT a.status, EXISTS (
+                SELECT 1 FROM account_admin_roles r
+                 WHERE r.account_id = a.id AND r.role = 'owner')
+              FROM accounts a WHERE a.id = @id FOR UPDATE;
+            """, connection, transaction))
+        {
+            target.Parameters.AddWithValue("id", targetAccountId);
+            await using var reader = await target.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new KeyNotFoundException("Account not found.");
+            var isOwner = reader.GetBoolean(1);
+            await reader.CloseAsync();
+            if (isOwner && status == "locked")
+                throw new InvalidOperationException("Owner accounts cannot be locked through player moderation.");
+        }
+
+        await using (var update = new NpgsqlCommand("""
+            UPDATE accounts SET status = @status, updated_at = now() WHERE id = @id;
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue("status", status);
+            update.Parameters.AddWithValue("id", targetAccountId);
+            await update.ExecuteNonQueryAsync(ct);
+        }
+        if (status == "locked")
+        {
+            await using var revoke = new NpgsqlCommand("""
+                UPDATE account_sessions SET revoked_at = now()
+                 WHERE account_id = @id AND revoked_at IS NULL;
+                """, connection, transaction);
+            revoke.Parameters.AddWithValue("id", targetAccountId);
+            await revoke.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId,
+            status == "locked" ? "player.account_locked" : "player.account_unlocked",
+            "account", targetAccountId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { status }), ct);
+        await transaction.CommitAsync(ct);
+    }
+
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
