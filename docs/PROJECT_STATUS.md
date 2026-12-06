@@ -170,7 +170,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Resource-node regeneration and monster respawn.
 - Boss phases, dungeons, campaign, co-op raids.
 - Full Immortal/Dragon collection, equipment, level-up thresholds/rewards and remaining advanced skill effects (healing and active skill damage).
-- T4–T10 troops, final balance and full battle skill system/replay.
+- Final troop balance and full battle skill system/replay (T1–T10 definitions are present).
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
 - Complete admin operations dashboard: server/realm management, events, analytics, item use/effects, deeper progression editing and full moderation workflows.
@@ -185,7 +185,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing and active skill damage), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
 5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
 6. **Priority 5: social/endgame.** Alliances, territory, provinces, capital sieges, wars and seasons.
-7. **Priority 6: websites.** Player portal, manual shop, admin panel, RBAC, audit and analytics.
+7. **Priority 6: websites.** Player portal, manual shop, extend admin panel with server/realm lifecycle, events, analytics, payments and support workflows.
 8. **Priority 7: production.** Cloud, staging, secrets, monitoring, backups/restore, load/security/legal review, alpha/beta.
 
 Detailed acceptance expectations and open owner decisions are in the Master Game Plan. Do not skip Priority 0 to add more feature breadth.
