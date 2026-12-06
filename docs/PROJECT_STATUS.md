@@ -20,6 +20,7 @@ Last updated: 2026-12-06
 - [x] Add realm discovery and account-owned character create/list/select endpoints
 - [x] Add backend GitHub Actions build/test workflow
 - [x] Pass GitHub Actions .NET 10 restore, Release build, and automated tests
+- [x] Pass CI again after adding realm and character endpoints
 - [ ] Execute migrations against a disposable PostgreSQL database
 - [ ] Open the Unity project and generate/save the prototype scene
 
@@ -81,13 +82,13 @@ Committed to the repository:
 - Unity 6 project skeleton, prototype camera and HUD scripts, and an editor menu command that generates a greybox castle scene
 
 Not yet verified:
-- GitHub Actions successfully completed .NET restore, Release build, and all current automated tests for the authentication milestone. Character API additions are awaiting the next CI run.
+- GitHub Actions successfully completed .NET restore, Release build, and all current automated tests for the authentication milestone. Character and realm API additions also passed GitHub Actions restore, Release build, and automated tests.
 - SQL migrations have been committed but not executed against PostgreSQL.
 - The Unity scene generator has not been run in the Unity editor; generated scene/material assets are not yet committed.
 - No live database has been provisioned and no database migrations have been executed; API endpoints have not yet been exercised against PostgreSQL.
 - No production game server or deployed website exists yet.
 - Google/Steam login, email verification, and password reset are not implemented.
-- GitHub Actions CI is passing for the authentication milestone; character endpoints are awaiting CI verification.
+- GitHub Actions CI passes for the authentication and character API source milestones; PostgreSQL integration remains untested.
 - Troop allocation aggregate limits are not yet enforced in an application service.
 - March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
 
