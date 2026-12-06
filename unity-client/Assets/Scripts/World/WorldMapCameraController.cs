@@ -5,7 +5,7 @@ namespace RealmsOfAether.Client.World
     public sealed class WorldMapCameraController : MonoBehaviour
     {
         [SerializeField] private Vector3 pivot = Vector3.zero;
-        [SerializeField, Range(12f, 90f)] private float distance = 42f;
+        [SerializeField, Range(12f, 90f)] private float distance = 58f;
         [SerializeField] private float orbitSensitivity = 3f;
         [SerializeField] private float zoomSensitivity = 5f;
         [SerializeField] private float panSensitivity = 0.025f;
