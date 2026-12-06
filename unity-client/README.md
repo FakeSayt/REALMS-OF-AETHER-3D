@@ -7,21 +7,19 @@
 5. Choose REALMS OF AETHER > Generate World Map Prototype Scene to create a separate hex-world view.
 6. Open Assets/Scenes/WorldMapPrototype.unity (or CastlePrototype.unity) and press Play.
 
-The generated scene is a greybox 3D castle prototype with an orbit camera and a development HUD. Hold the right mouse button to rotate and use the mouse wheel to zoom.
-
-The HUD currently displays clearly labelled preview values. It is not connected to the backend. The scene generator creates the scene and materials inside the Unity editor; those generated assets are not present in the repository until they are saved and committed from the editor.
+The CastlePrototype scene is a separate offline greybox preview with an orbit camera and placeholder HUD. The WorldMapPrototype scene is the connected development vertical slice: its account panel logs in, selects a character, loads castle/Immortal/world data, and controls March missions. Hold the right mouse button to rotate, middle mouse to pan, and use the wheel to zoom in the world scene. Generated scenes and materials are created inside Unity Editor and are not present in the repository until saved/committed from the editor.
 
 
 ## World map prototype
 
 The world-map scene generator creates a pointy-top axial hex field, terrain variations, a player castle, neutral monster markers, resource nodes, and ruins. The camera supports right-mouse orbit, middle-mouse pan, and wheel zoom. `HexWorldLayout` is the shared coordinate conversion used for tile and marker placement.
 
-The scene generator creates a local greybox preview and also attaches the authenticated account HUD, server map renderer, March API client, and March journey token binding. After login and character selection, the HUD loads the character's server map and March slots. It can dispatch hunt/gather/scout missions, refresh journeys, resolve monster battles at the destination, gather resources, and return Marches. Generated scene, mesh, and material assets are created by the Unity Editor menu command and must be saved/committed from Unity if they are to appear in the repository.
+The scene generator creates an offline greybox preview and also attaches the authenticated account HUD, server map renderer, March API client, and March journey token binding. After login and character selection, the HUD loads the character's server map and March slots. On the first successful server map response, the renderer hides the local preview group and replaces it with the server tiles rendered as shared pointy-top hex meshes plus server world objects. It can dispatch hunt/gather/scout missions, restore an in-progress March after login, refresh journeys, resolve monster battles at the destination, gather resources, and return Marches. After battle/gather it refreshes server rewards, Immortal progression, castle resources and map objects. Generated scene, mesh, and material assets are created by the Unity Editor menu command and must be saved/committed from Unity if they are to appear in the repository.
 
 
 ## Connecting the Unity world map to the backend
 
-`WorldMapApiClient` uses UnityWebRequest with the active character ID and bearer session token. Configure it at runtime after login using `Configure(apiBaseUrl, characterId, bearerToken)`, then call `LoadMap(radius)`. It exposes map and journey events and supports March dispatch, journey refresh, resource gathering, return commands, PvE monster battle resolution, and co-located PvP March battles. `WorldMapRuntimeRenderer` can render the returned server tiles and objects; attach it alongside the API client and assign terrain/object materials in the Inspector. `MarchJourneyAnimator` interpolates a March token along the server-provided axial coordinates and timestamps; `WorldMapMarchBinding` connects API events to the map center and token animator.
+`WorldMapApiClient` uses UnityWebRequest with the active character ID and bearer session token. Configure it at runtime after login using `Configure(apiBaseUrl, characterId, bearerToken)`, then call `LoadMap(radius)`. It exposes map and journey events and supports March dispatch, journey refresh, resource gathering, return commands, PvE monster battle resolution, and co-located PvP March battles. `WorldMapRuntimeRenderer` renders returned server tiles as shared hex-prism meshes and server objects; the generated scene assigns its terrain/object materials automatically. `MarchJourneyAnimator` interpolates a March token along the server-provided axial coordinates and timestamps; `WorldMapMarchBinding` connects API events to the map center and token animator.
 
 The client scripts are committed, but no Unity Editor import, scene generation, backend connection, or Windows build has been run in this environment. Use a development API URL reachable from the machine running Unity; do not put production bearer tokens in source control or serialized scene assets.
 
@@ -43,7 +41,7 @@ The client scripts are committed, but no Unity Editor import, scene generation, 
 
 ## Immortal roster API client
 
-`Assets/Scripts/Account/ImmortalApiClient.cs` loads the authenticated character's server-authoritative Immortal roster from `GET /api/v1/characters/{characterId}/immortals` and submits skill upgrades to `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade`. The upgrade method accepts a caller-supplied idempotency key; reuse that same key when retrying the same command after a timeout. It exposes roster-loaded, skill-upgrade-completed and request-failed events for a future roster screen. This script has not yet been imported or exercised in Unity Editor.
+`Assets/Scripts/Account/ImmortalApiClient.cs` loads the authenticated character's server-authoritative Immortal roster from `GET /api/v1/characters/{characterId}/immortals` and submits skill upgrades to `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade`. The upgrade method accepts a caller-supplied idempotency key; reuse that same key when retrying the same command after a timeout. The development HUD displays Immortal stats, levels, stars, XP and role skills, and can submit skill upgrades. After a successful battle, it refreshes the roster so battle XP and level changes appear. The client script and HUD are committed but have not yet been imported or exercised in Unity Editor.
 
 
 ## Local playtest
