@@ -1,0 +1,205 @@
+# REALMS OF AETHER 3D — RECOVERY RUNBOOK
+Version: 1.0
+Last verified: 2026-12-06
+
+> PURPOSE: Recover the project if ChatGPT memory, conversation history or the previous development session is lost. This document must work without prior chat context.
+
+## 1. Repository identity
+- GitHub repository: https://github.com/FakeSayt/REALMS-OF-AETHER-3D
+- Slug: FakeSayt/REALMS-OF-AETHER-3D
+- Default branch: main
+- Engine: Unity 6 (baseline 6000.0.0f1)
+- Backend: .NET 10 / ASP.NET Core
+- Database: PostgreSQL 15+ (CI uses PostgreSQL 17)
+- First platform: Windows 10/11 PC
+
+## 2. First actions after a reset
+1. Open repository and inspect latest commit on main.
+2. Read in this order:
+   - README.md
+   - docs/MASTER_GAME_PLAN.md
+   - docs/PROJECT_STATUS.md
+   - docs/ARCHITECTURE.md
+   - backend/README.md
+   - database/README.md
+   - unity-client/README.md
+   - this file
+3. Inspect complete repository tree. Do not rely on remembered file names/status from old chat.
+4. Check latest GitHub Actions run; inspect job steps and logs. Record commit SHA, run ID and conclusion.
+5. Compare latest commit to PROJECT_STATUS. If stale, update status from evidence before coding.
+6. Inspect relevant source and migrations before modifying. Fetch current file contents and current blob SHA before every GitHub file update.
+7. Continue from Priority 0 in MASTER_GAME_PLAN.md unless newer verified status says it is complete.
+
+## 3. What the project is
+Persistent online fantasy kingdom strategy: castle development, resources, research, troops, five-Immortal Marches (3 front + 2 back), one dragon, persistent hex world, server-authoritative PvE/PvP, alliances, territory wars, sieges, seasons, player website/shop and admin website.
+The owner wants the broad strategic loop of Infinity Kingdom: castle/home + world map + March formations + two-row Immortals + dragon + automated battles. Make all game content original; do not copy proprietary art, names, UI, code or assets.
+
+## 4. Confirmed owner decisions
+- Unity 6; Windows PC first.
+- Semi-realistic stylized fantasy with subtle anime influence.
+- Hybrid PvE/PvP, automated server-authoritative battles.
+- Exactly five Immortals per March: three front, two back; one dragon and troops.
+- Five March slots target, progression unlocks.
+- Castle/buildings level cap 50; three construction queues.
+- One parallel Academy research queue.
+- Online/offline production; Warehouse caps offline production.
+- Slow progression; fair F2P. Payments mostly convenience/cosmetics, no exclusive paid combat power.
+- 20 fixed buildings; see docs/MASTER_GAME_PLAN.md.
+- Email/password initial auth; Google/Steam planned later.
+- Up to three active characters/account/realm; independent economies.
+- Shop through player website, PayPal.Me manual verification only, no PayPal API configured.
+- Admin roles/features in master plan.
+
+## 5. Source tree and important entry points
+
+### Backend
+- Solution: backend/REALMS-OF-AETHER.sln
+- API routes/composition: backend/Realms.Api/Program.cs
+- Domain rules: backend/Realms.Core/
+- Persistence/services: backend/Realms.Infrastructure/
+- Tests: backend/Realms.Tests/
+- DI registration: backend/Realms.Infrastructure/DependencyInjection.cs
+- Important services:
+  - Authentication/AccountAuthenticationService.cs
+  - Characters/CharacterService.cs
+  - Economy/CastleEconomyService.cs
+  - Research/AcademyResearchService.cs
+  - Military/TroopTrainingService.cs
+  - Military/TroopAllocationService.cs
+  - Military/HospitalService.cs
+  - Military/BattleSimulator.cs (Core)
+  - Military/BattleReportService.cs
+  - Military/BattleCasualtyService.cs
+  - Military/MarchBattleService.cs
+  - World/WorldMapService.cs
+Inspect current source before assuming exact behavior.
+
+### Database migrations
+Apply in ascending order to a new disposable/local DB:
+- 0001 identity and characters
+- 0002 castle and construction
+- 0003 troops and training
+- 0004 Immortals, dragons, Marches
+- 0005 account sessions
+- 0006 initial realm
+- 0007 production state
+- 0008 starting resources
+- 0009 Academy research
+- 0010 research backfill
+- 0011 hospital healing
+- 0012 battle reports
+- 0013 battle casualty application
+- 0014 world map and March travel
+- 0015 monster loot rewards
+- 0016 local world regions
+- 0017 March gathering
+
+CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
+
+### Unity
+- Project: unity-client/
+- ProjectVersion.txt: Unity 6000.0.0f1
+- Editor builders: unity-client/Assets/Editor/
+- Castle scripts: unity-client/Assets/Scripts/Castle/
+- World scripts: unity-client/Assets/Scripts/World/
+Unity scripts are committed, but editor import, scene generation, API runtime connection and Windows build have not been verified.
+
+### CI and local development
+- Workflow: .github/workflows/backend-ci.yml
+- Local PostgreSQL Compose: deployment/docker-compose.dev.yml
+- Compose credentials are development-only; never reuse in production.
+- Last known CI at document creation: run 47598387349, commit caed7dc2, success:
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
+Always check for a newer run.
+
+## 6. Local recovery commands
+
+Requirements: Git, Unity Hub + Unity 6, .NET 10 SDK, Docker Desktop/Engine with Compose, PostgreSQL client (psql).
+
+Clone:
+~~~bash
+git clone https://github.com/FakeSayt/REALMS-OF-AETHER-3D.git
+cd REALMS-OF-AETHER-3D
+git status
+git log -5 --oneline
+~~~
+
+Start local PostgreSQL:
+~~~bash
+docker compose -f deployment/docker-compose.dev.yml up -d
+~~~
+
+Set local-only connection string (Bash):
+~~~bash
+export REALMS_DATABASE='Host=localhost;Port=5432;Database=realms;Username=realms_dev;Password=realms_dev_only'
+~~~
+
+Set local-only connection string (PowerShell):
+~~~powershell
+$env:REALMS_DATABASE = "Host=localhost;Port=5432;Database=realms;Username=realms_dev;Password=realms_dev_only"
+~~~
+
+Apply migrations only to a brand-new empty local database:
+~~~bash
+for file in database/migrations/*.sql; do
+  echo "Applying $file"
+  psql "$REALMS_DATABASE" -v ON_ERROR_STOP=1 -f "$file" || exit 1
+done
+psql "$REALMS_DATABASE" -v ON_ERROR_STOP=1 -f database/tests/0001_character_initialization_smoke.sql
+~~~
+
+Build and test:
+~~~bash
+dotnet restore backend/REALMS-OF-AETHER.sln
+dotnet build backend/REALMS-OF-AETHER.sln --no-restore --configuration Release
+dotnet test backend/REALMS-OF-AETHER.sln --no-build --configuration Release
+~~~
+
+Run API:
+~~~bash
+dotnet run --project backend/Realms.Api/Realms.Api.csproj
+~~~
+
+Open Unity:
+- Unity Hub -> Add project from disk -> select unity-client/.
+- Open using Unity 6000.0.0f1 or compatible Unity 6 after reviewing upgrade changes.
+- Generate scenes using menu commands documented in unity-client/README.md.
+- Inspect Console and fix compile/import errors before play mode.
+- Do not commit generated assets until inspected and intentionally saved.
+
+## 7. Exact next task
+Start with Priority 0 in MASTER_GAME_PLAN.md:
+1. Check latest CI and main commit.
+2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService and migrations 0001–0017 for schema/SQL correctness.
+3. Add PostgreSQL integration tests for dispatch/arrival/gather/retry, PvE battle/casualties/rewards/retry and concurrent duplicate claims.
+4. Verify deleted-character and realm ownership checks on every command.
+5. Fix discovered issues before expanding feature scope.
+6. Then complete Unity login/API/castle/world-map flow as Priority 1.
+
+## 8. Recovery prompt for a new assistant
+Copy/paste this after starting a fresh conversation:
+
+"Continue development of REALMS OF AETHER 3D in https://github.com/FakeSayt/REALMS-OF-AETHER-3D. Do not rely on previous chat memory. First read README.md, docs/MASTER_GAME_PLAN.md, docs/PROJECT_STATUS.md, docs/ARCHITECTURE.md, docs/RECOVERY_RUNBOOK.md, backend/README.md, database/README.md and unity-client/README.md. Inspect the latest main commit and GitHub Actions before editing. Treat MASTER_GAME_PLAN.md as canonical product plan and RECOVERY_RUNBOOK.md as recovery procedure. Start with Priority 0 correctness and PostgreSQL integration tests, then proceed in documented order. Work directly in GitHub with small commits, tests and documentation updates. Do not ask me to repeat confirmed decisions. Do not claim Unity scenes/builds or production deployment are tested unless you actually verify them. At the end of each work session update docs/PROJECT_STATUS.md and keep the master plan and recovery runbook current."
+
+## 9. Backups and disaster-recovery policy
+GitHub is the canonical source repository, but one remote is not a complete backup.
+
+Recommended owner-operated backups:
+1. Mirror Git repository to a second independent private remote or offline drive.
+2. Create a GitHub Release or signed/tagged milestone after each stable milestone.
+3. Export/download repository archive periodically.
+4. Before any non-disposable DB migration, back up database and verify restore.
+5. For a live DB, configure encrypted automated daily backups and point-in-time recovery if supported. Choose retention (example: 7 daily, 4 weekly, 12 monthly) after hosting/budget decisions.
+6. Keep secrets in password manager/cloud secret manager, never in Git. Store recovery codes separately.
+7. Keep Unity-generated source assets, licensed art/audio, fonts and original files in version control or a separate versioned asset backup; record licenses.
+8. Record cloud provider, DNS, domain registrar, app store, payment account and admin-access recovery outside this repository in a secure password manager. Never put passwords, API keys, private keys or recovery codes here.
+9. Test restore, not just backup: restore repo clone, database backup and Unity project before launch and periodically.
+
+No production data or credentials are recorded in this repository. No production DB or deployed service is known to exist at last verification.
+
+## 10. Runbook maintenance rules
+- After meaningful milestones, update exact latest commit SHA, CI run URL/status, migration range and actual tested state.
+- Keep the immediate next task concrete and ordered.
+- Record new owner decisions as CONFIRMED, proposals as PROPOSED and unresolved questions as OPEN.
+- Never store passwords, tokens, private keys, production connection strings, payment transaction details or player personal data.
+- If only part of a system is implemented, state what exists and what remains.
