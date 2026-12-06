@@ -266,6 +266,7 @@ Status labels:
 - Basic travel uses 60 seconds/hex with minimum 15 seconds/hex in calculator; research/troop/terrain modifiers not wired.
 - Arrival processing is request-driven, not a background worker.
 - Unity map API/renderer/animator scripts are committed but not imported/tested in Unity Editor.
+- Unity AccountApiClient and in-memory GameSession are committed; login/register, realm/character selection and logout client calls are implemented in source. Not yet wired into a finished HUD or tested in Unity.
 - CI run 47598387349, commit caed7dc2, succeeded: migrations 0001–0017, character smoke test, .NET restore, Release build and automated tests. Always check for a newer run.
 
 ### 4.6 Unity client — PROTOTYPE; NOT TESTED IN UNITY
@@ -311,9 +312,9 @@ Not done:
 1. Open unity-client in Unity 6.0.0f1 or compatible Unity 6.
 2. Resolve compiler/import errors and commit required package changes.
 3. Generate/save castle and world map prototype scenes.
-4. Add development login and secure runtime token handling.
-5. Connect login, account, realm, character, castle and world map API calls.
-6. Render server terrain, objects, castle and March states.
+4. Wire AccountApiClient into a login/register/realm/character selection HUD.
+5. Configure WorldMapApiClient from GameSession after character selection.
+6. Connect castle and world map state APIs; render server terrain, objects, castle and March states.
 7. Dispatch March, display authoritative ETA, refresh state, show arrival, gather and return.
 8. Resolve one monster battle; display report, casualty and reward outcome.
 9. Run Windows 10/11 development build and record exact results.
