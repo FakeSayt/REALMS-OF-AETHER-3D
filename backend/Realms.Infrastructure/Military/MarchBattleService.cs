@@ -35,12 +35,12 @@ public sealed class MarchBattleService(
         var attacker = await LoadMarchAsync(connection, transaction, attackerCharacterId,
             attackerMarchId, accountId, true, cancellationToken);
         if (attacker is null)
-            throw new MarchBattleRequestException("attacker_march_not_found", "Attacking March was not found or is not owned by this account.");
+            throw new MarchBattleRequestException("attacker_march_not_found", "Attacking March was not found, is not owned by this account, or has not arrived at its destination.");
 
         var defender = await LoadMarchAsync(connection, transaction, defenderCharacterId,
             defenderMarchId, null, false, cancellationToken);
         if (defender is null)
-            throw new MarchBattleRequestException("defender_march_not_found", "Defending March was not found.");
+            throw new MarchBattleRequestException("defender_march_not_found", "Defending March was not found or has not arrived at its destination.");
         if (attacker.Header.RealmId != defender.Header.RealmId)
             throw new MarchBattleRequestException("different_realm", "Both Marches must belong to the same realm.");
         if (attacker.Header.Q != defender.Header.Q || attacker.Header.R != defender.Header.R)
