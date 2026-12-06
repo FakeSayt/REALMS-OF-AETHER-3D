@@ -91,7 +91,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - New CastleApiClient loads server castle state and starts building upgrades; temporary HUD displays resources, building levels and construction queue count.
 - GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
 - WorldMapApiClient can configure itself from the authenticated GameSession and load the owned character's five March slots.
-- AccountPrototypeHud now lists active server world targets and Marches, dispatches hunt/gather/scout missions, refreshes journey status, resolves monster battles at the destination, gathers resources, and returns Marches. This is a functional development HUD flow in source, not yet validated in Unity Editor.
+- AccountPrototypeHud now lists active server world targets and Marches, dispatches hunt/gather/scout missions, refreshes journey status, resolves monster battles at the destination, gathers resources, returns Marches, and displays the saved battle winner/round summary. This is a functional development HUD flow in source, not yet validated in Unity Editor.
 - WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
@@ -99,6 +99,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 - Added an authenticated March overview service/API endpoint and Unity DTO/client method so the prototype can discover March IDs and their current status without hardcoding identifiers.
 - Added Unity development HUD controls for selecting server map targets, choosing an unlocked idle March, dispatching hunt/gather/scout missions, refreshing travel status, resolving PvE monsters, gathering resources and returning.
+- Added battle report detail retrieval and a HUD summary for the authoritative winner, battle type, rounds and remaining power after a PvE resolution.
 - Added a PostgreSQL integration test for March overview ownership and five-slot initialization. Added [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) with local database/API/Unity setup and a vertical-slice checklist.
 - Corrected the execute-skill test: total battle damage is not a valid assertion because the simulator caps damage at remaining target HP; the test now asserts that an attacker actually produces a boosted low-health hit. The corrected test is awaiting CI.
 
@@ -120,11 +121,11 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Not implemented / planned
 
-- Unity login and full end-to-end playable loop.
+- Unity Editor-validated end-to-end playable loop and Windows build.
 - Background workers for March arrivals/returns, queue completions, offline settlement, respawns and notifications.
 - Resource-node regeneration and monster respawn.
 - Boss phases, dungeons, campaign, co-op raids.
-- Full Immortal/Dragon collection, equipment, level-up thresholds/rewards and remaining advanced skill effects (healing, execute, back-row and team auras).
+- Full Immortal/Dragon collection, equipment, level-up thresholds/rewards and remaining advanced skill effects (healing and active skill damage).
 - T4–T10 troops, final balance and full battle skill system/replay.
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
@@ -137,7 +138,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 1. **Priority 0: CI correctness.** Confirm the corrected execute-damage test and latest March overview changes pass PostgreSQL migration, Release build and all integration tests.
 2. **Priority 1: Unity vertical slice validation.** Open project in Unity 6, resolve import/compile issues, generate scenes, exercise login/account/character/castle/world APIs, March movement, gather, return and one PvE battle; run a Windows development build.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
-4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing, execute, back-row and team auras), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
+4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing and active skill damage), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
 5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
 6. **Priority 5: social/endgame.** Alliances, territory, provinces, capital sieges, wars and seasons.
 7. **Priority 6: websites.** Player portal, manual shop, admin panel, RBAC, audit and analytics.
