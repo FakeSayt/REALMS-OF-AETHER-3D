@@ -64,7 +64,7 @@ public sealed class TroopAllocationService(NpgsqlDataSource dataSource)
 
         long allocatedElsewhere;
         await using (var allocations = new NpgsqlCommand("""
-            SELECT COALESCE(sum(quantity), 0)
+            SELECT COALESCE(sum(quantity), 0)::bigint
               FROM troop_allocations
              WHERE character_id = @character_id AND troop_id = @troop_id
                AND NOT (assignment_type = @assignment_type AND assignment_id = @assignment_id);
