@@ -177,7 +177,7 @@ public sealed class MarchBattleService(
         await casualties.ApplyAsync(reportId, cancellationToken);
 
         if (result.Winner == BattleSide.Attacker)
-            await MarkMonsterDefeatedAsync(monsterObjectId, cancellationToken);
+            await GrantMonsterRewardsAsync(characterId, monsterObjectId, reportId, cancellationToken);
 
         return reportId;
     }
