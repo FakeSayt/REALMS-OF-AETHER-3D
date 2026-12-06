@@ -378,12 +378,18 @@ namespace RealmsOfAether.Client
         private void OnCharactersLoaded(CharacterDto[] value)
         {
             characters = value ?? new CharacterDto[0];
+            activeJourney = null;
+            latestBattleReport = null;
+            selectedMarchId = string.Empty;
+            selectedTargetId = string.Empty;
+            immortalRoster = new ImmortalRosterEntryDto[0];
             if (!string.IsNullOrWhiteSpace(GameSession.ActiveCharacterId)
                 && worldApi != null && worldApi.ConfigureFromSession())
             {
                 worldApi.LoadMap(12);
                 worldApi.LoadMarches();
                 castleApi?.LoadCastle();
+                immortalApi?.LoadRoster();
             }
             message = "Loaded " + characters.Length + " character(s).";
         }
@@ -420,14 +426,20 @@ namespace RealmsOfAether.Client
         private void OnMarchesLoaded(MarchOverviewDto[] value)
         {
             marches = value ?? new MarchOverviewDto[0];
-            if (string.IsNullOrWhiteSpace(selectedMarchId))
+            for (var i = 0; i < marches.Length; i++)
             {
-                for (var i = 0; i < marches.Length; i++)
-                    if (marches[i] != null && marches[i].isUnlocked && marches[i].status == "idle")
-                    {
-                        selectedMarchId = marches[i].id;
-                        break;
-                    }
+                var march = marches[i];
+                if (march == null || !march.isUnlocked) continue;
+                if (string.IsNullOrWhiteSpace(selectedMarchId) && march.status == "idle")
+                    selectedMarchId = march.id;
+
+                // Reconnect to a journey already in progress after login or character selection.
+                if (activeJourney == null && (march.status == "marching" || march.status == "returning"))
+                {
+                    selectedMarchId = march.id;
+                    worldApi?.RefreshJourney(march.id);
+                    break;
+                }
             }
             message = "Loaded " + marches.Length + " March slot(s).";
         }
