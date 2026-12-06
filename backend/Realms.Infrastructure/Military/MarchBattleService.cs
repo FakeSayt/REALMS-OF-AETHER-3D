@@ -383,7 +383,34 @@ public sealed class MarchBattleService(
         var immortals = new List<BattleUnit>();
         await using (var immortalCommand = new NpgsqlCommand("""
             SELECT mi.slot_position, ci.id, idf.display_name,
-                   idf.base_attack, idf.base_defense, idf.base_health, ci.level
+                   idf.base_attack, idf.base_defense, idf.base_health, ci.level,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM character_immortal_skills owned
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE owned.character_id = ci.character_id
+                          AND owned.immortal_id = ci.id
+                          AND skill.effect_key = 'attack_pct'
+                          AND skill.unlock_immortal_level <= ci.level
+                   ), 0)::numeric(8,4) AS attack_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM character_immortal_skills owned
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE owned.character_id = ci.character_id
+                          AND owned.immortal_id = ci.id
+                          AND skill.effect_key = 'defense_pct'
+                          AND skill.unlock_immortal_level <= ci.level
+                   ), 0)::numeric(8,4) AS defense_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM character_immortal_skills owned
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE owned.character_id = ci.character_id
+                          AND owned.immortal_id = ci.id
+                          AND skill.effect_key = 'health_pct'
+                          AND skill.unlock_immortal_level <= ci.level
+                   ), 0)::numeric(8,4) AS health_bonus_pct
               FROM march_immortal_slots mi
               JOIN character_immortals ci
                 ON ci.id = mi.immortal_id AND ci.character_id = mi.character_id
@@ -398,12 +425,17 @@ public sealed class MarchBattleService(
             while (await reader.ReadAsync(cancellationToken))
             {
                 var level = reader.GetInt16(6);
-                var scale = 1d + (level - 1) * 0.05d;
+                var levelScale = 1d + (level - 1) * 0.05d;
+                // Only directly supported combat stats are applied here. Other role
+                // effects (healing, execute, back-row and team buffs) need simulator work.
+                var attackScale = levelScale * (1d + (double)reader.GetDecimal(7));
+                var defenseScale = levelScale * (1d + (double)reader.GetDecimal(8));
+                var healthScale = levelScale * (1d + (double)reader.GetDecimal(9));
                 var slot = reader.GetInt16(0);
                 immortals.Add(new BattleUnit(
                     $"immortal:{reader.GetGuid(1)}", reader.GetString(2),
-                    Scale(reader.GetInt32(3), scale), Scale(reader.GetInt32(4), scale),
-                    Scale(reader.GetInt32(5), scale), 1,
+                    Scale(reader.GetInt32(3), attackScale), Scale(reader.GetInt32(4), defenseScale),
+                    Scale(reader.GetInt32(5), healthScale), 1,
                     slot <= 3 ? BattleRow.Front : BattleRow.Back));
             }
         }
