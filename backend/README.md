@@ -142,3 +142,15 @@ Monster combat stats are currently generated from the world-object level as prot
 ### Starter Immortal formation
 
 Migration 0018 adds five common starter Immortals (Rowan, Darius, Mira, Sylvi, Orin) and automatically assigns them to the three-front/two-back positions of March I. This ensures a new character can form and dispatch the first March without requiring a premium purchase or a gacha unlock. Existing characters with no Immortal collection are backfilled. The starter stats are initial tuning values.
+
+
+### PostgreSQL world-map integration tests
+
+The CI test project references the Infrastructure layer and receives `REALMS_TEST_DATABASE` from the disposable PostgreSQL service. `WorldMapServiceIntegrationTests` executes real service methods and database writes:
+- Dispatch March I and retry the same command; the same journey ID is returned.
+- Advance the journey using a test-only database timestamp update, then process arrival.
+- Gather from the node twice; wallet balance, gather claim and resource ledger change exactly once.
+- Return the March, process its due return, and assert March status returns to idle.
+- Reject a command from a different account and reject an idempotency key reused for another target.
+
+Latest verified run: [GitHub Actions 47649965422](https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47649965422), 40 tests passed. This tests the disposable CI database only, not a production database.
