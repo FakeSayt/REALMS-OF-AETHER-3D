@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REALMS OF AETHER — Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151e32;--line:#293650;--gold:#d7b56d;--muted:#9ba9c0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#1b2b48,var(--bg) 55%);color:#edf2fa;font:15px system-ui,Segoe UI,sans-serif}
+header{padding:22px 5vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+h1{font-size:19px;letter-spacing:.12em;color:var(--gold)}main{max-width:1180px;margin:35px auto;padding:0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 15px 40px #0003}
+input,button{font:inherit;border-radius:8px;padding:11px 13px;border:1px solid var(--line);background:#0e1728;color:#fff}
+input{width:100%;margin:7px 0 12px}button{background:#9d793b;border:0;color:#101522;font-weight:700;cursor:pointer}button.secondary{background:#263650;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.muted{color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d4deed}
+.hidden{display:none}.status{margin-top:12px;color:var(--gold)}.tag{display:inline-block;padding:5px 9px;border:1px solid var(--line);border-radius:20px;color:var(--gold)}
+</style></head>
+<body>
+<header><h1>REALMS OF AETHER 3D</h1><span class="tag">ADMIN CONSOLE · DEVELOPMENT</span></header>
+<main>
+<section id="login" class="panel"><h2>Panel administracyjny</h2><p class="muted">Zaloguj się kontem z przypisaną rolą administracyjną.</p>
+<label>Email<input id="email" type="email" autocomplete="username"></label>
+<label>Hasło<input id="password" type="password" autocomplete="current-password"></label>
+<button id="loginBtn">Zaloguj</button><div id="loginStatus" class="status"></div></section>
+<section id="dashboard" class="hidden">
+<div class="grid">
+<article class="panel"><h3>Tożsamość i uprawnienia</h3><div id="identity" class="muted">—</div></article>
+<article class="panel"><h3>Operacje</h3><p class="muted">Panel jest połączony z API. Kolejne moduły administracyjne będą dodawane za kontrolowanymi endpointami RBAC.</p><span class="tag">Owner / Admin</span></article>
+</div>
+<article class="panel"><h3>Ostatnie działania administratorów</h3><button id="refreshAudit" class="secondary">Odśwież audyt</button><pre id="audit">Brak danych.</pre></article>
+<button id="logout" class="secondary">Wyloguj</button>
+</section>
+</main>
+<script>
+const api=location.origin;let token=sessionStorage.getItem('adminToken')||'';
+const el=id=>document.getElementById(id);
+async function request(path,options={}){const r=await fetch(api+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const t=await r.text();let data={};try{data=t?JSON.parse(t):{}}catch{}if(!r.ok)throw Error(data.message||data.error||('HTTP '+r.status));return data}
+async function show(){const me=await request('/api/v1/admin/me');el('identity').textContent=me.email+' · '+me.roles.map(x=>x.role).join(', ');el('login').classList.add('hidden');el('dashboard').classList.remove('hidden');await audit()}
+async function audit(){try{const rows=await request('/api/v1/admin/audit?limit=50');el('audit').textContent=rows.map(x=>x.createdAt+' | '+x.action+' | '+x.targetType+' '+(x.targetId||'')+' | '+x.reason).join('\n')||'Brak wpisów.'}catch(e){el('audit').textContent=e.message}}
+el('loginBtn').onclick=async()=>{try{const s=await request('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:el('email').value,password:el('password').value})});token=s.accessToken;sessionStorage.setItem('adminToken',token);await show()}catch(e){el('loginStatus').textContent=e.message}};
+el('refreshAudit').onclick=audit;el('logout').onclick=()=>{token='';sessionStorage.removeItem('adminToken');el('dashboard').classList.add('hidden');el('login').classList.remove('hidden')};
+if(token)show().catch(()=>{token='';sessionStorage.removeItem('adminToken')});
+</script></body></html>
