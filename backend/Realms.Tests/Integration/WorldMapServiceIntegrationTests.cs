@@ -149,6 +149,27 @@ public sealed class WorldMapServiceIntegrationTests
 
 
 
+
+    [Fact]
+    public async Task AdminAnalyticsSnapshotReturnsOperationalDatabaseCounts()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        await CreateCharacterAsync(dataSource);
+        var snapshot = await new AdminService(dataSource).GetAnalyticsSnapshotAsync();
+
+        Assert.True(snapshot.TotalAccounts >= 1);
+        Assert.True(snapshot.ActiveAccounts >= 1);
+        Assert.True(snapshot.ActiveCharacters >= 1);
+        Assert.True(snapshot.OpenRealms >= 1);
+        Assert.True(snapshot.ChatMessagesLast24Hours >= 0);
+        Assert.True(snapshot.AdminActionsLast24Hours >= 0);
+        Assert.NotEqual(default, snapshot.GeneratedAt);
+    }
+
     [Fact]
     public async Task AdminRealmLifecycleProtectsPopulatedAndLastOpenRealms()
     {
