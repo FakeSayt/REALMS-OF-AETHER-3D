@@ -93,7 +93,7 @@ public sealed class MarchBattleService(
             await transaction.CommitAsync(cancellationToken);
             await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
             if (existing.Value.Winner == "attacker")
-                await MarkMonsterDefeatedAsync(monsterObjectId, cancellationToken);
+                await GrantMonsterRewardsAsync(characterId, monsterObjectId, existing.Value.ReportId, cancellationToken);
             return existing.Value.ReportId;
         }
 
@@ -134,7 +134,7 @@ public sealed class MarchBattleService(
             await transaction.CommitAsync(cancellationToken);
             await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
             if (existing.Value.Winner == "attacker")
-                await MarkMonsterDefeatedAsync(monsterObjectId, cancellationToken);
+                await GrantMonsterRewardsAsync(characterId, monsterObjectId, reportId, cancellationToken);
             return existing.Value.ReportId;
         }
 
@@ -227,16 +227,101 @@ public sealed class MarchBattleService(
                 "This idempotency key was already used for a different battle.");
     }
 
-    private async Task MarkMonsterDefeatedAsync(
-        Guid monsterObjectId, CancellationToken cancellationToken)
+    private async Task GrantMonsterRewardsAsync(
+        Guid characterId, Guid monsterObjectId, Guid reportId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("""
-            UPDATE world_objects SET state = 'depleted'
-             WHERE id = @monster_id AND object_type = 'monster' AND state = 'active';
-            """, connection);
-        command.Parameters.AddWithValue("monster_id", monsterObjectId);
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        int level;
+        await using (var monster = new NpgsqlCommand("""
+            SELECT level FROM world_objects
+             WHERE id = @monster_id AND object_type = 'monster'
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            monster.Parameters.AddWithValue("monster_id", monsterObjectId);
+            var value = await monster.ExecuteScalarAsync(cancellationToken);
+            if (value is null)
+                throw new MarchBattleRequestException("monster_not_found", "Monster reward target no longer exists.");
+            level = Convert.ToInt32(value);
+        }
+
+        await using (var claim = new NpgsqlCommand("""
+            INSERT INTO monster_reward_claims (monster_object_id, report_id, character_id)
+            VALUES (@monster_id, @report_id, @character_id)
+            ON CONFLICT DO NOTHING
+            RETURNING monster_object_id;
+            """, connection, transaction))
+        {
+            claim.Parameters.AddWithValue("monster_id", monsterObjectId);
+            claim.Parameters.AddWithValue("report_id", reportId);
+            claim.Parameters.AddWithValue("character_id", characterId);
+            var claimed = await claim.ExecuteScalarAsync(cancellationToken);
+            await using var depleted = new NpgsqlCommand("""
+                UPDATE world_objects SET state = 'depleted'
+                 WHERE id = @monster_id AND object_type = 'monster';
+                """, connection, transaction);
+            depleted.Parameters.AddWithValue("monster_id", monsterObjectId);
+            await depleted.ExecuteNonQueryAsync(cancellationToken);
+
+            // A previous report already claimed this unique monster spawn.
+            if (claimed is null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+        }
+
+        var rewards = new List<(string ResourceType, long Amount)>();
+        await using (var rules = new NpgsqlCommand("""
+            SELECT resource_type, amount_per_level
+              FROM monster_loot_rules
+             WHERE enabled = TRUE
+             ORDER BY resource_type;
+            """, connection, transaction))
+        {
+            await using var reader = await rules.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                rewards.Add((reader.GetString(0),
+                    checked(reader.GetInt64(1) * level)));
+        }
+
+        foreach (var reward in rewards)
+        {
+            await using var ledger = new NpgsqlCommand("""
+                INSERT INTO resource_transactions
+                    (character_id, resource_type, delta, reason, reference_id, idempotency_key)
+                VALUES
+                    (@character_id, @resource_type, @amount,
+                     'monster_defeat_reward', @report_id, @idempotency_key)
+                ON CONFLICT (idempotency_key) DO NOTHING
+                RETURNING id;
+                """, connection, transaction);
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("resource_type", reward.ResourceType);
+            ledger.Parameters.AddWithValue("amount", reward.Amount);
+            ledger.Parameters.AddWithValue("report_id", reportId);
+            ledger.Parameters.AddWithValue("idempotency_key",
+                $"monster_reward:{reportId:N}:{reward.ResourceType}");
+            var ledgerId = await ledger.ExecuteScalarAsync(cancellationToken);
+            if (ledgerId is null) continue;
+
+            await using var balance = new NpgsqlCommand("""
+                UPDATE character_resources
+                   SET amount = amount + @amount, updated_at = now()
+                 WHERE character_id = @character_id
+                   AND resource_type = @resource_type;
+                """, connection, transaction);
+            balance.Parameters.AddWithValue("amount", reward.Amount);
+            balance.Parameters.AddWithValue("character_id", characterId);
+            balance.Parameters.AddWithValue("resource_type", reward.ResourceType);
+            if (await balance.ExecuteNonQueryAsync(cancellationToken) != 1)
+                throw new InvalidOperationException("Monster reward resource wallet is missing.");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private static BattleSquad CreateMonsterSquad(Guid monsterId, string name, int level)
