@@ -72,6 +72,25 @@ BEGIN
     END IF;
 
     SELECT count(*) INTO row_count
+      FROM character_troops
+     WHERE character_id = test_character;
+    IF row_count <> 12 THEN
+        RAISE EXCEPTION 'Expected 12 seeded troop inventories, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_research
+     WHERE character_id = test_character;
+    IF row_count <> 20 THEN
+        RAISE EXCEPTION 'Expected 20 initialized research tracks, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count FROM research_definitions;
+    IF row_count <> 20 THEN
+        RAISE EXCEPTION 'Expected 20 Academy technologies, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
       FROM construction_queue
      WHERE character_id = test_character;
     IF row_count <> 0 THEN
