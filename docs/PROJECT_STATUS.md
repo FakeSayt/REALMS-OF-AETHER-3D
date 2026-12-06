@@ -9,8 +9,8 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0022 committed.
-- CI: run 47657417436, commit 3e27f5fd4a5b2d58c7aed1f40c8193f473e53f96, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded and all 45 tests passed, including Immortal skill upgrade exact-once spending, combat stat bonuses, automatic XP level-up, and concurrent PvE/PvP XP awards exactly once.
-- Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
+- CI: run 47657417436 passed 45 tests at the earlier milestone. Later CI exposed a failing execute-damage test assertion; the test was corrected to assert an actual boosted hit rather than total damage (which is capped at remaining HP). Run 47659405887 is queued for the corrected test and current backend changes; do not treat it as passed until GitHub reports success.
+- Unity: account/castle/world-map/March gameplay flow is wired in source and the generated world scene; Unity Editor import, compile, runtime and Windows build remain unverified.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
 Important distinction: CI success verifies the tested commit and pipeline. It does not prove production deployment, live service operation, Unity runtime behavior or complete end-to-end gameplay.
@@ -72,12 +72,12 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Migration 0021 adds immutable skill-upgrade history and unique command idempotency.
 - `ImmortalSkillUpgradeService` and authenticated `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade` implement server-side role/level checks, a provisional Gold cost, transactional wallet/ledger updates, and exact-once retry behavior.
 - Migration 0022 adds an exact-once battle XP ledger. `ImmortalExperienceService` awards server-defined participation XP from immutable battle snapshots to every participating Immortal; PvP/PvE retries can safely recover missing awards. Current provisional award is 50 XP for participation plus 25 XP for the winning side. XP is cumulative; automatic level-up uses a provisional next-level threshold of 100 × current level² total XP, capped at level 100.
-- `MarchBattleService` applies unlocked `attack_pct`, `defense_pct` and `health_pct` skill bonuses to Immortal stats before simulation. Healing, execute, back-row and team aura effects are not wired yet.
+- `MarchBattleService` applies unlocked personal `attack_pct`, `defense_pct`, `health_pct`, `back_row_damage_pct`, `execute_damage_pct`, plus allied `ally_attack_pct`, `ally_defense_pct`, and `ally_health_pct` auras before simulation. Healing and active `skill_damage_pct` effects are not wired yet.
 - PostgreSQL tests verify skill upgrade spends Gold once, attack skill changes the battle snapshot, PvE/PvP retries award XP to both sides exactly once, and battle XP can trigger a level-up. Run 47657417436 passed all 45 tests.
 
 ### World map and Marches
 - Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims. Migration 0018 grants five common starter Immortals and fills the first March formation.
-- WorldMapService and authenticated routes for map, March dispatch, journey refresh/arrival processing, return and resource gathering.
+- WorldMapService and authenticated routes for map, authenticated March overview (`GET /api/v1/characters/{characterId}/world/marches`), March dispatch, journey refresh/arrival processing, return and resource gathering.
 - Gather limit is 5,000 units per journey (provisional); claim, node stock, ledger and wallet are updated transactionally.
 - Monster rewards are configurable per level (provisional).
 - Basic travel timing exists; advanced troop/research/terrain speed modifiers are not wired.
@@ -90,11 +90,17 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - New AccountApiClient supports email/password registration/login, realm list, character list/create/select and logout.
 - New CastleApiClient loads server castle state and starts building upgrades; temporary HUD displays resources, building levels and construction queue count.
 - GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
-- WorldMapApiClient can configure itself from the authenticated GameSession.
+- WorldMapApiClient can configure itself from the authenticated GameSession and load the owned character's five March slots.
+- AccountPrototypeHud now lists active server world targets and Marches, dispatches hunt/gather/scout missions, refreshes journey status, resolves monster battles at the destination, gathers resources, and returns Marches. This is a functional development HUD flow in source, not yet validated in Unity Editor.
 - WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
-- Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified.
+- Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
-## Recent hardening completed (source committed; CI verified)
+## Recent hardening completed (source committed; CI verification pending for latest commits)
+
+- Added an authenticated March overview service/API endpoint and Unity DTO/client method so the prototype can discover March IDs and their current status without hardcoding identifiers.
+- Added Unity development HUD controls for selecting server map targets, choosing an unlocked idle March, dispatching hunt/gather/scout missions, refreshing travel status, resolving PvE monsters, gathering resources and returning.
+- Added a PostgreSQL integration test for March overview ownership and five-slot initialization. Added [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) with local database/API/Unity setup and a vertical-slice checklist.
+- Corrected the execute-skill test: total battle damage is not a valid assertion because the simulator caps damage at remaining target HP; the test now asserts that an attacker actually produces a boosted low-health hit. The corrected test is awaiting CI.
 
 - Added `WorldMapServiceIntegrationTests` against the disposable PostgreSQL CI database. Tests execute real March dispatch, same-command retry, arrival, gather, duplicate gather, return and completion; assert resource wallet/ledger/claim update exactly once; reject another account and reject reuse of an idempotency key for another target.
 - CI workflow now passes `REALMS_TEST_DATABASE` to the test process and the test project references Infrastructure. Run 47649965422 passed 40 tests at that earlier milestone; run 47656731088 later passed the Release build and then-current tests, including the concurrent PvP retry test.
@@ -128,8 +134,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Next tasks — strict priority
 
-1. **Priority 0: correctness and integration.** Initial PostgreSQL integration tests cover March dispatch/arrival/gather/retry/return, ownership and PvE monster report/casualty/reward idempotency. Continue with concurrent duplicate claims, battle failure injection/atomicity, account/character ownership and deleted-character checks.
-2. **Priority 1: Unity vertical slice.** Open project in Unity 6, resolve import/compile issues, generate scenes, connect login/account/character/castle/world APIs, display March movement, gather, return and one PvE battle; run a Windows development build.
+1. **Priority 0: CI correctness.** Confirm the corrected execute-damage test and latest March overview changes pass PostgreSQL migration, Release build and all integration tests.
+2. **Priority 1: Unity vertical slice validation.** Open project in Unity 6, resolve import/compile issues, generate scenes, exercise login/account/character/castle/world APIs, March movement, gather, return and one PvE battle; run a Windows development build.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
 4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing, execute, back-row and team auras), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
 5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
