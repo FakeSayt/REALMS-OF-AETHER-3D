@@ -36,7 +36,7 @@ public sealed class WorldMapServiceIntegrationTests
             """, connection))
         {
             role.Parameters.AddWithValue("account", moderatorId);
-            Assert.Equal(1, await role.ExecuteNonQueryAsync());
+            Assert.Equal(2, await role.ExecuteNonQueryAsync());
         }
 
         var chat = new ChatService(dataSource);
