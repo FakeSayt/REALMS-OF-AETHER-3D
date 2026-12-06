@@ -14,6 +14,7 @@ namespace RealmsOfAether.Client
         [SerializeField] private WorldMapApiClient worldApi;
         [SerializeField] private CastleApiClient castleApi;
         [SerializeField] private ImmortalApiClient immortalApi;
+        [SerializeField] private InGameChatApiClient chatApi;
         [SerializeField] private WorldMapRuntimeRenderer worldRenderer;
 
         private string apiBaseUrl = "http://localhost:5000";
@@ -36,6 +37,9 @@ namespace RealmsOfAether.Client
         private string selectedMarchId = "";
         private MarchJourneyResponseDto activeJourney;
         private bool journeyBattleResolved;
+        private string chatDraft = "";
+        private ChatMessageDto[] chatMessages = new ChatMessageDto[0];
+        private Vector2 chatScroll;
         private BattleReportDetailDto latestBattleReport;
 
         private void Awake()
@@ -44,6 +48,7 @@ namespace RealmsOfAether.Client
             if (worldApi == null) worldApi = GetComponent<WorldMapApiClient>();
             if (castleApi == null) castleApi = GetComponent<CastleApiClient>();
             if (immortalApi == null) immortalApi = GetComponent<ImmortalApiClient>();
+            if (chatApi == null) chatApi = GetComponent<InGameChatApiClient>();
             if (worldRenderer == null) worldRenderer = GetComponent<WorldMapRuntimeRenderer>();
         }
 
@@ -68,6 +73,12 @@ namespace RealmsOfAether.Client
                 immortalApi.RosterLoaded += OnImmortalRosterLoaded;
                 immortalApi.SkillUpgradeCompleted += OnImmortalSkillUpgradeCompleted;
                 immortalApi.RequestFailed += OnRequestFailed;
+            }
+            if (chatApi != null)
+            {
+                chatApi.MessagesLoaded += OnChatMessagesLoaded;
+                chatApi.MessageSent += OnChatMessageSent;
+                chatApi.RequestFailed += OnRequestFailed;
             }
             if (worldApi != null)
             {
@@ -102,6 +113,12 @@ namespace RealmsOfAether.Client
                 immortalApi.RosterLoaded -= OnImmortalRosterLoaded;
                 immortalApi.SkillUpgradeCompleted -= OnImmortalSkillUpgradeCompleted;
                 immortalApi.RequestFailed -= OnRequestFailed;
+            }
+            if (chatApi != null)
+            {
+                chatApi.MessagesLoaded -= OnChatMessagesLoaded;
+                chatApi.MessageSent -= OnChatMessageSent;
+                chatApi.RequestFailed -= OnRequestFailed;
             }
             if (worldApi != null)
             {
@@ -161,6 +178,35 @@ namespace RealmsOfAether.Client
             {
                 GUILayout.Space(4f);
                 GUILayout.Label("Signed in: " + GameSession.Email);
+                if (!string.IsNullOrWhiteSpace(GameSession.ActiveCharacterId))
+                {
+                    GUILayout.Space(5f);
+                    GUILayout.Label("REALM CHAT • WORLD");
+                    GUILayout.BeginHorizontal();
+                    if (GUILayout.Button("Refresh chat", GUILayout.Width(110f)))
+                    {
+                        if (chatApi != null && chatApi.ConfigureFromSession()) chatApi.LoadWorldChat();
+                    }
+                    GUILayout.Label("Commands: /help · /announce (admin)");
+                    GUILayout.EndHorizontal();
+                    chatScroll = GUILayout.BeginScrollView(chatScroll, GUILayout.Height(115f));
+                    for (var chatIndex = 0; chatIndex < chatMessages.Length; chatIndex++)
+                    {
+                        var chatItem = chatMessages[chatIndex];
+                        if (chatItem != null)
+                            GUILayout.Label("[" + chatItem.senderName + "] " + chatItem.message);
+                    }
+                    GUILayout.EndScrollView();
+                    GUILayout.BeginHorizontal();
+                    chatDraft = GUILayout.TextField(chatDraft);
+                    if (GUILayout.Button("Send", GUILayout.Width(65f)) && !string.IsNullOrWhiteSpace(chatDraft))
+                    {
+                        if (chatApi != null && chatApi.ConfigureFromSession())
+                            chatApi.SendMessage(chatDraft);
+                        chatDraft = string.Empty;
+                    }
+                    GUILayout.EndHorizontal();
+                }
                 if (GUILayout.Button("Refresh characters")) accountApi?.LoadCharacters();
                 nickname = Field("New character nickname", nickname);
                 if (GUILayout.Button("Create character") && !string.IsNullOrWhiteSpace(selectedRealmSlug))
@@ -401,6 +447,7 @@ namespace RealmsOfAether.Client
                 worldApi.LoadMarches();
                 castleApi?.LoadCastle();
                 immortalApi?.LoadRoster();
+                if (chatApi != null && chatApi.ConfigureFromSession()) chatApi.LoadWorldChat();
             }
             message = "Loaded " + characters.Length + " character(s).";
         }
@@ -425,6 +472,17 @@ namespace RealmsOfAether.Client
                 + " for " + value.goldCost + " Gold.";
             immortalApi?.LoadRoster();
             castleApi?.LoadCastle();
+        }
+
+
+        private void OnChatMessagesLoaded(ChatMessageDto[] value)
+        {
+            chatMessages = value ?? new ChatMessageDto[0];
+        }
+
+        private void OnChatMessageSent(ChatMessageDto value)
+        {
+            if (chatApi != null) chatApi.LoadWorldChat();
         }
 
         private void OnWorldMapLoaded(WorldMapResponseDto value)
