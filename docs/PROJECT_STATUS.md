@@ -10,7 +10,7 @@ Last updated: 2026-12-06
 - [x] Add .NET 10 backend solution structure
 - [x] Add initial ASP.NET Core health endpoint
 - [x] Add core resource value objects and unit test cases
-- [x] Add PostgreSQL migrations 0001–0005 for accounts, characters, resources, castle, troop training, Immortals, dragons, Marches, and bearer sessions
+- [x] Add PostgreSQL migrations 0001–0008 for accounts, characters, resources, castle, troop training, Immortals, dragons, Marches, bearer sessions, and production
 - [x] Add building upgrade and troop training quote calculators with test cases
 - [x] Add March formation validator and test cases
 - [x] Add Unity 6 project skeleton, camera controller, HUD, and castle scene generator
@@ -21,7 +21,7 @@ Last updated: 2026-12-06
 - [x] Add backend GitHub Actions build/test workflow
 - [x] Pass GitHub Actions .NET 10 restore, Release build, and automated tests
 - [x] Pass CI again after adding realm and character endpoints
-- [ ] Execute migrations against a disposable PostgreSQL database
+- [ ] Execute migrations 0001–0008 against a disposable PostgreSQL database
 - [ ] Open the Unity project and generate/save the prototype scene
 
 ## Confirmed game decisions
@@ -73,9 +73,14 @@ Committed to the repository:
 - Public open-realm discovery endpoint
 - Authenticated character list, creation, and selection endpoints
 - Database-enforced limit of three active characters per account per realm
-- PostgreSQL migrations 0001–0005
+- PostgreSQL migrations 0001–0008, including production cursors and auditable starting resource grants
 - Local PostgreSQL 17 Docker Compose service and backend setup instructions
 - Immutable resource wallet and resource cost domain models
+- Warehouse-capped offline production calculator with fractional carry and automated tests
+- Server-authoritative castle state endpoint with production accrual and due-construction completion
+- Transactional building upgrades using three construction slots, server-calculated costs/durations, resource ledger entries, and idempotency keys
+- Initial character resource grant recorded in the resource transaction ledger
+- Authenticated castle API routes for reading resources/buildings/queues and starting upgrades
 - Building upgrade and troop training quote calculators
 - March formation model and validator
 - Unit test cases for wallet, building upgrades, troop training, and formation ownership/uniqueness
@@ -88,7 +93,7 @@ Not yet verified:
 - No live database has been provisioned and no database migrations have been executed; API endpoints have not yet been exercised against PostgreSQL.
 - No production game server or deployed website exists yet.
 - Google/Steam login, email verification, and password reset are not implemented.
-- GitHub Actions CI passes for the authentication and character API source milestones; PostgreSQL integration remains untested.
+- The latest economy implementation CI run is still pending; the earlier first build attempt exposed a return-type mismatch that has been corrected in a subsequent commit. PostgreSQL integration remains untested.
 - Troop allocation aggregate limits are not yet enforced in an application service.
 - March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
 
