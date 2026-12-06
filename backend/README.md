@@ -73,3 +73,8 @@ The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of e
 ## Current scope and limitations
 
 PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations and API have not yet been executed or tested in a live development environment. Google/Steam sign-in, email verification, password reset, and Unity connectivity remain future work. The character endpoints and authentication hardening are implemented in source, but need database-backed integration testing.
+
+
+## Troop allocations
+
+`PUT /api/v1/characters/{characterId}/training/allocations` replaces the quantity of one troop type assigned to a March or the garrison. Send `troopId`, `assignmentType` (`march` or `garrison`), `assignmentId`, and `quantity`. A quantity of `0` removes that allocation. The API locks the character and troop inventory in one transaction, checks the unassigned healthy troop count, and prevents double assignment across Marches and garrison. The database trigger additionally verifies that the target March is unlocked and belongs to the same character.
