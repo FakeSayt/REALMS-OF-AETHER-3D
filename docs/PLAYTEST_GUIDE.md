@@ -134,7 +134,7 @@ The backend controls travel arrival using database time. A client cannot skip th
 
 ## Known limitations
 
-- The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment.
+- The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
 - No Windows build artifact exists yet.
 - Generated scenes, materials, and mesh assets must be generated and committed from Unity Editor.
 - The development HUD uses Unity IMGUI and is not final art/UI.
