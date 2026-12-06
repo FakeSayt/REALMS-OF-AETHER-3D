@@ -935,7 +935,7 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
                    definition.display_name, g.reason
               FROM admin_dragon_grants g
               JOIN dragon_definitions definition ON definition.id = g.dragon_definition_id
-             WHERE grant.idempotency_key = @key;
+             WHERE g.idempotency_key = @key;
             """, connection, transaction))
         {
             prior.Parameters.AddWithValue("key", ledgerKey);
