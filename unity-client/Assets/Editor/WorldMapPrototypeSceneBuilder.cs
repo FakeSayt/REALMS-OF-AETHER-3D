@@ -118,8 +118,9 @@ namespace RealmsOfAether.Editor
         {
             GenerateScene();
 
-            const string outputDirectory = "Builds/Windows";
-            const string outputPath = outputDirectory + "/REALMS_OF_AETHER_3D.exe";
+            var projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            var outputDirectory = Path.Combine(projectRoot, "Builds", "Windows");
+            var outputPath = Path.Combine(outputDirectory, "REALMS_OF_AETHER_3D.exe");
             Directory.CreateDirectory(outputDirectory);
 
             var scenes = new[] { ScenePath };
