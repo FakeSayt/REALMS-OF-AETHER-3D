@@ -137,3 +137,8 @@ Monster combat stats are currently generated from the world-object level as prot
 ### World resource gathering
 
 `POST /api/v1/characters/{characterId}/world/marches/{marchId}/gather` collects up to 5,000 units from the resource node reached by the March's active `gather` journey. The server locks the journey and node, decreases node stock, inserts a per-journey claim and resource transaction, and credits the character wallet in one transaction. Repeating the request returns the original claim; a March cannot gather twice in one journey. The 5,000-unit limit is a provisional tuning value.
+
+
+### Starter Immortal formation
+
+Migration 0018 adds five common starter Immortals (Rowan, Darius, Mira, Sylvi, Orin) and automatically assigns them to the three-front/two-back positions of March I. This ensures a new character can form and dispatch the first March without requiring a premium purchase or a gacha unlock. Existing characters with no Immortal collection are backfilled. The starter stats are initial tuning values.
