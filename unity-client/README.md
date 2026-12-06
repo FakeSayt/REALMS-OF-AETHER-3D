@@ -17,3 +17,10 @@ The HUD currently displays clearly labelled preview values. It is not connected 
 The world-map scene generator creates a pointy-top axial hex field, terrain variations, a player castle, neutral monster markers, resource nodes, and ruins. The camera supports right-mouse orbit, middle-mouse pan, and wheel zoom. `HexWorldLayout` is the shared coordinate conversion used for tile and marker placement.
 
 This is a local visual prototype only. It does not yet request map objects from the backend or animate server journeys; the authenticated world-map and March travel API has been implemented separately and Unity networking is the next integration step. Generated scene, mesh, and material assets are created by the Unity Editor menu command and must be saved/committed from Unity if they are to appear in the repository.
+
+
+## Connecting the Unity world map to the backend
+
+`WorldMapApiClient` uses UnityWebRequest with the active character ID and bearer session token. Configure it at runtime after login using `Configure(apiBaseUrl, characterId, bearerToken)`, then call `LoadMap(radius)`. It exposes map and journey events and supports March dispatch, journey refresh, and return commands. `WorldMapRuntimeRenderer` can render the returned server tiles and objects; attach it alongside the API client and assign terrain/object materials in the Inspector.
+
+The client scripts are committed, but no Unity Editor import, scene generation, backend connection, or Windows build has been run in this environment. Use a development API URL reachable from the machine running Unity; do not put production bearer tokens in source control or serialized scene assets.
