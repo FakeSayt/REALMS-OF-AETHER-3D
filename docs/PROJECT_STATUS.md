@@ -164,6 +164,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Admin troop grants: catalog and reserve inventory grants, troop transaction ledger, audit and idempotent retry; grants do not alter March/garrison assignments.
 - GitHub Actions run 47666709939 passed migrations 0001–0024 and 50 tests. Migration 0025 and the new admin troop grant endpoint/tests are now in progress and must be validated by the latest CI run.
 
+- Timed chat moderation commands `/mute` and `/unmute` are implemented for owner/administrator/moderator; targets are resolved by realm nickname, staff accounts are protected, expiry is enforced server-side, and both actions are audited. Migration 0026 stores realm-scoped mute state.
+
 ## Not implemented / planned
 
 - Unity Editor-validated end-to-end playable loop and Windows build.
