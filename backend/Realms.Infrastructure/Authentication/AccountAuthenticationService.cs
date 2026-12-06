@@ -124,6 +124,28 @@ public sealed class AccountAuthenticationService(
             : null;
     }
 
+    public async Task RevokeSessionAsync(
+        string accessToken,
+        Guid accountId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken) || accessToken.Length > 256)
+            return;
+
+        var tokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(accessToken));
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            UPDATE account_sessions
+               SET revoked_at = now()
+             WHERE account_id = @account_id
+               AND token_hash = @token_hash
+               AND revoked_at IS NULL;
+            """, connection);
+        command.Parameters.AddWithValue("account_id", accountId);
+        command.Parameters.AddWithValue("token_hash", tokenHash);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private static async Task<AuthSession> CreateSessionAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
