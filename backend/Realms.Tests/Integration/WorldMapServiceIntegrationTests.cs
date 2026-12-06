@@ -13,6 +13,83 @@ namespace Realms.Tests.Integration;
 public sealed class WorldMapServiceIntegrationTests
 {
 
+
+    [Fact]
+    public async Task AdminCustomItemGrantCreatesInventoryAndIsIdempotent()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new AdminService(dataSource);
+        var starterInventoryCount = await CountCharacterItemsAsync(dataSource, characterId);
+        Assert.Equal(10, starterInventoryCount);
+
+        const string itemId = "integration_event_token";
+        await service.CreateItemDefinitionAsync(accountId, itemId, "Integration Event Token",
+            "Temporary item used by the automated integration test.", "misc", 500,
+            "Integration test item definition");
+
+        const string key = "integration-admin-item-grant-001";
+        var first = await service.GrantItemsAsync(accountId, characterId, itemId,
+            12, key, "Integration test item grant");
+        var retry = await service.GrantItemsAsync(accountId, characterId, itemId,
+            12, key, "Integration test item grant");
+
+        Assert.False(first.AlreadyProcessed);
+        Assert.True(retry.AlreadyProcessed);
+        Assert.Equal(12, first.NewQuantity);
+        Assert.Equal(first.NewQuantity, retry.NewQuantity);
+        Assert.Equal(12, await ReadCharacterItemQuantityAsync(dataSource, characterId, itemId));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.GrantItemsAsync(accountId, characterId, itemId,
+                13, key, "Integration test item grant"));
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var ledger = new NpgsqlCommand("""
+            SELECT count(*) FROM item_transactions
+             WHERE character_id = @character_id AND idempotency_key = @key;
+            """, connection);
+        ledger.Parameters.AddWithValue("character_id", characterId);
+        ledger.Parameters.AddWithValue("key", $"admin-item-grant:{accountId:N}:{characterId:N}:{key}");
+        Assert.Equal(1, Convert.ToInt32(await ledger.ExecuteScalar()));
+
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND action = 'player.items_granted'
+               AND target_id = @target;
+            """, connection);
+        audit.Parameters.AddWithValue("actor", accountId);
+        audit.Parameters.AddWithValue("target", characterId.ToString());
+        Assert.Equal(1, Convert.ToInt32(await audit.ExecuteScalar()));
+    }
+
+    private static async Task<int> CountCharacterItemsAsync(NpgsqlDataSource dataSource, Guid characterId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM character_items WHERE character_id = @character_id;", connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<long> ReadCharacterItemQuantityAsync(
+        NpgsqlDataSource dataSource, Guid characterId, string itemId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT quantity FROM character_items
+             WHERE character_id = @character_id AND item_id = @item_id;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("item_id", itemId);
+        return (long)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Character item row is missing."));
+    }
+
     [Fact]
     public async Task AdminResourceGrantIsAuditedAndIdempotent()
     {
