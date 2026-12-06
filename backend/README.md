@@ -75,6 +75,16 @@ The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of e
 PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations are exercised against disposable PostgreSQL in GitHub Actions; they have not been applied to a live or production database. The API has not yet been run against a live development environment. Google/Steam sign-in, email verification, password reset, and Unity connectivity remain future work. The character endpoints and authentication hardening are implemented in source, but need database-backed integration testing.
 
 
+## Immortal roster and skill foundations
+
+- `GET /api/v1/characters/{characterId}/immortals` returns the authenticated character's owned Immortals, base stats, level, stars, experience, and role skill progress.
+- Migration 0020 defines two role skills for each of the six roles (tank, warrior, archer, mage, healer, support), with server-owned effect keys, per-level values, unlock levels, and a maximum skill level of 10.
+- New Immortals receive their role skills automatically; existing collections are backfilled without changing levels, stars, experience, or March formations.
+- The roster query verifies character ownership and does not expose another account's collection.
+- Skill definitions and progression storage are foundations only: skill upgrades, XP acquisition, and applying skill effects to battle calculations are not yet implemented.
+- Unity now has an API client DTO/loader for reading the roster; a polished in-game roster screen and Unity Editor validation are still pending.
+
+
 ## Troop allocations
 
 `PUT /api/v1/characters/{characterId}/training/allocations` replaces the quantity of one troop type assigned to a March or the garrison. Send `troopId`, `assignmentType` (`march` or `garrison`), `assignmentId`, and `quantity`. A quantity of `0` removes that allocation. The API locks the character and troop inventory in one transaction, checks the unassigned healthy troop count, and prevents double assignment across Marches and garrison. The database trigger additionally verifies that the target March is unlocked and belongs to the same character.
