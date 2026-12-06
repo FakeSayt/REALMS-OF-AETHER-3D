@@ -388,6 +388,16 @@ battleRoutes.MapPost("/resolve", async (
     }
 });
 
+battleRoutes.MapGet("/{reportId:guid}", async (
+    Guid characterId, Guid reportId, HttpContext context,
+    BattleReportService reports, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var report = await reports.GetDetailAsync(account.AccountId, characterId, reportId, cancellationToken);
+    return report is null ? Results.NotFound(new { error = "battle_report_not_found" }) : Results.Ok(report);
+});
+
 battleRoutes.MapGet("/", async (
     Guid characterId, HttpContext context, BattleReportService reports,
     int? limit, CancellationToken cancellationToken) =>
