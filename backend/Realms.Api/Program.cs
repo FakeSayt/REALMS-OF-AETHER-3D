@@ -476,7 +476,7 @@ battleRoutes.MapPost("/resolve-monster", async (
     {
         var status = exception.Code is "attacker_march_not_found" or "monster_not_found"
             ? StatusCodes.Status404NotFound
-            : exception.Code is "invalid_monster_target" or "idempotency_key_reused"
+            : exception.Code is "invalid_monster_target" or "idempotency_key_reused" or "journey_already_fought"
                 ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
         return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
     }
