@@ -211,10 +211,17 @@ namespace RealmsOfAether.Editor
             var serialized = new SerializedObject(target);
             var property = serialized.FindProperty(propertyName);
             if (property == null)
-            {
-                Debug.LogWarning("Serialized field not found: " + propertyName);
-                return;
-            }
+                throw new BuildFailedException("Required serialized field was not found: "
+                    + target.GetType().Name + "." + propertyName);
+
+            if (property.propertyType != SerializedPropertyType.ObjectReference)
+                throw new BuildFailedException("Serialized field is not an object reference: "
+                    + target.GetType().Name + "." + propertyName);
+
+            if (value == null)
+                throw new BuildFailedException("Cannot assign a null reference to "
+                    + target.GetType().Name + "." + propertyName);
+
             property.objectReferenceValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
