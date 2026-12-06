@@ -370,7 +370,7 @@ public sealed class MarchBattleService(
             """, connection, transaction);
         headerCommand.Parameters.AddWithValue("march_id", marchId);
         headerCommand.Parameters.AddWithValue("character_id", characterId);
-        headerCommand.Parameters.AddWithValue("account_id", (object?)accountId ?? DBNull.Value);
+        headerCommand.Parameters.Add("account_id", NpgsqlTypes.NpgsqlDbType.Uuid).Value = (object?)accountId ?? DBNull.Value;
         await using var headerReader = await headerCommand.ExecuteReaderAsync(cancellationToken);
         if (!await headerReader.ReadAsync(cancellationToken)) return null;
         var header = new MarchHeader(characterId, headerReader.GetGuid(0),
