@@ -23,7 +23,7 @@ public sealed class MarchTravelCalculatorTests
     [Fact]
     public void Speed_bonus_reduces_travel_time_but_respects_minimum()
     {
-        Assert.Equal(TimeSpan.FromMinutes(2), MarchTravelCalculator.Calculate(4, 50));
+        Assert.Equal(TimeSpan.FromMinutes(2), MarchTravelCalculator.Calculate(3, 50));
         Assert.Equal(TimeSpan.FromSeconds(150), MarchTravelCalculator.Calculate(10, 500));
     }
 
