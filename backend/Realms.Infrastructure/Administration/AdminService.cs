@@ -15,6 +15,8 @@ public sealed record AdminTroopGrantResult(Guid CharacterId, string TroopId, lon
 public sealed record AdminOwnedUnitProgress(Guid Id, string DefinitionId, string Name, short Level, short Stars, long Experience);
 public sealed record AdminDragonCatalogEntry(string Id, string Name, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
 public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, string DefinitionId, string Name, bool AlreadyProcessed = false);
+public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Role, string Rarity, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
+public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -997,6 +999,120 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             ct);
         await transaction.CommitAsync(ct);
         return new AdminDragonGrantResult(characterId, dragonId, normalizedId, dragonName);
+    }
+
+
+    public async Task<IReadOnlyList<AdminImmortalCatalogEntry>> GetImmortalCatalogAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, display_name, role, rarity, element, base_attack, base_defense, base_health
+              FROM immortal_definitions ORDER BY display_name;
+            """, connection);
+        var results = new List<AdminImmortalCatalogEntry>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            results.Add(new AdminImmortalCatalogEntry(reader.GetString(0), reader.GetString(1),
+                reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                reader.GetInt32(5), reader.GetInt32(6), reader.GetInt32(7)));
+        return results;
+    }
+
+    public async Task<AdminImmortalGrantResult> GrantImmortalAsync(
+        Guid actorId, Guid characterId, string definitionId, string idempotencyKey,
+        string reason, CancellationToken ct = default)
+    {
+        var normalizedId = definitionId?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedId.Length is < 3 or > 64
+            || !System.Text.RegularExpressions.Regex.IsMatch(normalizedId, "^[a-z0-9][a-z0-9_-]*$"))
+            throw new ArgumentException("Invalid Immortal definition ID.", nameof(definitionId));
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100)
+            throw new ArgumentException("Idempotency key must contain 8 to 100 characters.", nameof(idempotencyKey));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+        var ledgerKey = $"admin-immortal-grant:{actorId:N}:{characterId:N}:{key}";
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var owner = new NpgsqlCommand("""
+            SELECT 1 FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            owner.Parameters.AddWithValue("character_id", characterId);
+            if (await owner.ExecuteScalarAsync(ct) is null)
+                throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT g.character_id, g.immortal_id, g.immortal_definition_id,
+                   definition.display_name, g.reason
+              FROM admin_immortal_grants g
+              JOIN immortal_definitions definition ON definition.id = g.immortal_definition_id
+             WHERE g.idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId
+                    && reader.GetString(2) == normalizedId
+                    && reader.GetString(4) == cleanReason;
+                var result = new AdminImmortalGrantResult(reader.GetGuid(0), reader.GetGuid(1),
+                    reader.GetString(2), reader.GetString(3), true);
+                await reader.CloseAsync();
+                if (!same)
+                    throw new InvalidOperationException("This idempotency key was already used for a different Immortal grant.");
+                await transaction.CommitAsync(ct);
+                return result;
+            }
+        }
+
+        string immortalName;
+        await using (var definition = new NpgsqlCommand(
+            "SELECT display_name FROM immortal_definitions WHERE id = @id;", connection, transaction))
+        {
+            definition.Parameters.AddWithValue("id", normalizedId);
+            immortalName = (string)(await definition.ExecuteScalarAsync(ct)
+                ?? throw new KeyNotFoundException("Immortal definition not found."));
+        }
+
+        Guid immortalId;
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO character_immortals(character_id, immortal_definition_id)
+            VALUES (@character_id, @definition_id)
+            RETURNING id;
+            """, connection, transaction))
+        {
+            insert.Parameters.AddWithValue("character_id", characterId);
+            insert.Parameters.AddWithValue("definition_id", normalizedId);
+            immortalId = (Guid)(await insert.ExecuteScalarAsync(ct)
+                ?? throw new InvalidOperationException("Immortal grant returned no unit ID."));
+        }
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO admin_immortal_grants
+                (character_id, immortal_id, immortal_definition_id, granted_by, reason, idempotency_key)
+            VALUES (@character_id, @immortal_id, @definition_id, @actor, @reason, @key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("immortal_id", immortalId);
+            ledger.Parameters.AddWithValue("definition_id", normalizedId);
+            ledger.Parameters.AddWithValue("actor", actorId);
+            ledger.Parameters.AddWithValue("reason", cleanReason);
+            ledger.Parameters.AddWithValue("key", ledgerKey);
+            await ledger.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "player.immortal_granted",
+            "immortal", immortalId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { characterId, definitionId = normalizedId, idempotencyKey = key }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminImmortalGrantResult(characterId, immortalId, normalizedId, immortalName);
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
