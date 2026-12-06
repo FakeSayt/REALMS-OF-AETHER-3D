@@ -209,7 +209,7 @@ public sealed class MarchBattleService(
 
     private static async Task<LoadedMarch?> LoadMarchAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid characterId, Guid marchId, Guid? accountId, bool attacker,
+        Guid characterId, Guid marchId, Guid? accountId,
         CancellationToken cancellationToken)
     {
         await using var headerCommand = new NpgsqlCommand("""
