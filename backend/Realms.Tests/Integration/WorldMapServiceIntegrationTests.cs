@@ -55,7 +55,7 @@ public sealed class WorldMapServiceIntegrationTests
             """, connection);
         ledger.Parameters.AddWithValue("character_id", characterId);
         ledger.Parameters.AddWithValue("key", $"admin-item-grant:{accountId:N}:{characterId:N}:{key}");
-        Assert.Equal(1, Convert.ToInt32(await ledger.ExecuteScalar()));
+        Assert.Equal(1, Convert.ToInt32(await ledger.ExecuteScalarAsync()));
 
         await using var audit = new NpgsqlCommand("""
             SELECT count(*) FROM admin_audit_log
@@ -64,7 +64,7 @@ public sealed class WorldMapServiceIntegrationTests
             """, connection);
         audit.Parameters.AddWithValue("actor", accountId);
         audit.Parameters.AddWithValue("target", characterId.ToString());
-        Assert.Equal(1, Convert.ToInt32(await audit.ExecuteScalar()));
+        Assert.Equal(1, Convert.ToInt32(await audit.ExecuteScalarAsync()));
     }
 
     private static async Task<int> CountCharacterItemsAsync(NpgsqlDataSource dataSource, Guid characterId)
