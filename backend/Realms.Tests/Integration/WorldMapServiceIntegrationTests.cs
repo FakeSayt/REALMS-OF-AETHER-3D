@@ -24,9 +24,15 @@ public sealed class WorldMapServiceIntegrationTests
         string skillId;
         await using (var connection = await dataSource.OpenConnectionAsync())
         {
-            await using (var seed = new NpgsqlCommand("""
+            await using (var fund = new NpgsqlCommand("""
                 UPDATE character_resources SET amount = 10000
                  WHERE character_id = @character_id AND resource_type = 'gold';
+                """, connection))
+            {
+                fund.Parameters.AddWithValue("character_id", characterId);
+                Assert.Equal(1, await fund.ExecuteNonQueryAsync());
+            }
+            await using (var seed = new NpgsqlCommand("""
                 SELECT ci.id, skill.id
                   FROM character_immortals ci
                   JOIN immortal_definitions definition
