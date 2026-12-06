@@ -7,6 +7,7 @@ using Realms.Infrastructure.Characters;
 using Realms.Infrastructure.Economy;
 using Realms.Infrastructure.Research;
 using Realms.Infrastructure.Military;
+using Realms.Infrastructure.World;
 
 namespace Realms.Infrastructure;
 
@@ -39,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<BattleReportService>();
         services.AddScoped<BattleCasualtyService>();
         services.AddScoped<MarchBattleService>();
+        services.AddScoped<WorldMapService>();
         return services;
     }
 }
