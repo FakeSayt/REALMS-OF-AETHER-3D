@@ -1,0 +1,75 @@
+name: Unity Windows Playtest Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_configuration:
+        description: "Build target"
+        required: true
+        default: "Windows x86_64"
+        type: choice
+        options:
+          - "Windows x86_64"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-windows-playtest
+  cancel-in-progress: false
+
+jobs:
+  unity-windows-build:
+    # Requires a project-owned Windows runner with Unity 6 + Windows Build Support
+    # installed and a valid Unity Editor license. Never run untrusted PR code here.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, Windows, X64, unity6]
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Unity installation
+        shell: pwsh
+        run: |
+          $unity = Get-Command Unity.exe -ErrorAction SilentlyContinue
+          if (-not $unity) {
+            $hub = Join-Path $env:ProgramFiles "Unity/Hub/Editor"
+            $unity = Get-ChildItem $hub -Directory -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like "6000.*" } |
+              Sort-Object Name -Descending |
+              ForEach-Object { Join-Path $_.FullName "Editor/Unity.exe" } |
+              Where-Object { Test-Path $_ } |
+              Select-Object -First 1
+            if (-not $unity) { throw "Unity 6 Editor not found on runner." }
+            $env:UNITY_EDITOR_PATH = $unity
+          } else {
+            $env:UNITY_EDITOR_PATH = $unity.Source
+          }
+          Write-Host "Using Unity: $env:UNITY_EDITOR_PATH"
+          & $env:UNITY_EDITOR_PATH -version
+          if ($LASTEXITCODE -ne 0) { throw "Unity Editor could not start." }
+
+      - name: Build Windows x86_64 player
+        shell: pwsh
+        run: |
+          .\scripts\Build-Windows-Playtest.ps1 -UnityEditorPath $env:UNITY_EDITOR_PATH
+
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          $exe = "unity-client/Builds/Windows/REALMS_OF_AETHER_3D.exe"
+          if (-not (Test-Path $exe)) { throw "Build output missing: $exe" }
+          $file = Get-Item $exe
+          if ($file.Length -lt 100000) { throw "Build output is unexpectedly small ($($file.Length) bytes)." }
+          Write-Host "Built $($file.FullName) ($($file.Length) bytes)"
+
+      - name: Upload Windows playtest build
+        uses: actions/upload-artifact@v4
+        with:
+          name: REALMS-OF-AETHER-3D-Windows-Playtest
+          path: |
+            unity-client/Builds/Windows/**
+            unity-windows-build.log
+          if-no-files-found: error
+          retention-days: 14
