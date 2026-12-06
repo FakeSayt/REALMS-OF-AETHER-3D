@@ -115,7 +115,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Next tasks — strict priority
 
-1. **Priority 0: correctness and integration.** Review current service SQL against migrations 0001–0017. Add PostgreSQL integration tests for account/character, March dispatch/arrival, gathering/retries, PvE battle/casualties/rewards/retries, concurrency and ownership/deleted-character checks.
+1. **Priority 0: correctness and integration.** Review current service SQL against migrations 0001–0018. Add PostgreSQL integration tests for account/character, March dispatch/arrival, gathering/retries, PvE battle/casualties/rewards/retries, concurrency and ownership/deleted-character checks.
 2. **Priority 1: Unity vertical slice.** Open project in Unity 6, resolve import/compile issues, generate scenes, connect login/account/character/castle/world APIs, display March movement, gather, return and one PvE battle; run a Windows development build.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
 4. **Priority 3: military.** T4–T10, Immortals, dragons, skills, equipment, battle replay, garrison and reinforcements.
