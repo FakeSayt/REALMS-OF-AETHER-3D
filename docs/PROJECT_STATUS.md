@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0018 committed.
-- CI: run 47598387349, commit caed7dc2, success. It applied migrations 0001–0017 to disposable PostgreSQL 17, ran the character initialization smoke test, restored .NET dependencies, built Release and ran automated tests.
+- CI: run 47645225324, commit 2f95b0b2, success. It applied migrations 0001–0018 to disposable PostgreSQL 17, ran the character initialization smoke test, restored .NET dependencies, built Release and ran automated tests.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -78,6 +78,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Castle camera/HUD and editor scene generator.
 - Hex world layout, world map camera/renderer, authenticated world-map API client, March timestamp animator/binding and world map scene generator.
 - New AccountApiClient supports email/password registration/login, realm list, character list/create/select and logout.
+- New CastleApiClient loads server castle state and starts building upgrades; temporary HUD displays resources, building levels and construction queue count.
 - GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
 - WorldMapApiClient can configure itself from the authenticated GameSession.
 - WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
