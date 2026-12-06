@@ -918,6 +918,44 @@ adminRoutes.MapPost("/accounts/{accountId:guid}/roles", async (Guid accountId,
 });
 
 
+
+adminRoutes.MapGet("/dragons", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetDragonCatalogAsync(ct));
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/dragons/grant", async (Guid characterId,
+    AdminGrantDragonRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.GrantDragonAsync(actor.AccountId, characterId,
+            request.DefinitionId, request.IdempotencyKey, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { error = "dragon_or_character_not_found", message = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "dragon_grant_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_dragon_grant", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -997,3 +1035,5 @@ internal sealed record AdminGrantTroopsRequest(string TroopId, long Amount, stri
 internal sealed record AdminSetUnitProgressRequest(short Level, short Stars, long Experience, string Reason);
 
 internal sealed record AdminChangeRoleRequest(string Role, bool Grant, string Reason);
+
+internal sealed record AdminGrantDragonRequest(string DefinitionId, string IdempotencyKey, string Reason);
