@@ -363,6 +363,19 @@ hospitalRoutes.MapPost("/heal", async (
     }
 });
 
+var battleRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/battles").WithTags("Battle Reports");
+
+battleRoutes.MapGet("/", async (
+    Guid characterId, HttpContext context, BattleReportService reports,
+    int? limit, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var history = await reports.GetHistoryAsync(account.AccountId, characterId,
+        limit ?? 25, cancellationToken);
+    return history is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(history);
+});
+
 app.Run();
 
 internal sealed record RegisterRequest(string Email, string Password);
