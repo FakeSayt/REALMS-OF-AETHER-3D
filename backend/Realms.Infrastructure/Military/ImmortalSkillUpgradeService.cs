@@ -94,7 +94,7 @@ public sealed class ImmortalSkillUpgradeService(NpgsqlDataSource dataSource)
         if (currentLevel >= maxLevel)
             throw new ImmortalProgressionRequestException("skill_max_level", "Umiejętność osiągnęła maksymalny poziom.");
 
-        var nextLevel = currentLevel + 1;
+        short nextLevel = checked((short)(currentLevel + 1));
         var goldCost = checked(250L * nextLevel * nextLevel);
         await using (var spend = new NpgsqlCommand("""
             UPDATE character_resources
