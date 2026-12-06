@@ -17,6 +17,7 @@ public sealed record AdminDragonCatalogEntry(string Id, string Name, string Elem
 public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Role, string Rarity, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
 public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
+public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -1113,6 +1114,129 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             ct);
         await transaction.CommitAsync(ct);
         return new AdminImmortalGrantResult(characterId, immortalId, normalizedId, immortalName);
+    }
+
+
+    public async Task<IReadOnlyList<AdminRealmSummary>> GetRealmsAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT r.id, r.slug, r.display_name, r.status, r.created_at,
+                   count(pc.id) FILTER (WHERE pc.deleted_at IS NULL)::int AS active_characters
+              FROM realms r
+              LEFT JOIN player_characters pc ON pc.realm_id = r.id
+             GROUP BY r.id, r.slug, r.display_name, r.status, r.created_at
+             ORDER BY r.created_at DESC;
+            """, connection);
+        var results = new List<AdminRealmSummary>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            results.Add(new AdminRealmSummary(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4),
+                reader.GetInt32(5)));
+        return results;
+    }
+
+    public async Task<AdminRealmSummary> CreateRealmAsync(
+        Guid actorId, string slug, string displayName, string reason, CancellationToken ct = default)
+    {
+        var normalizedSlug = slug?.Trim().ToLowerInvariant() ?? string.Empty;
+        var name = displayName?.Trim() ?? string.Empty;
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(normalizedSlug, "^[a-z0-9][a-z0-9-]{2,31}$"))
+            throw new ArgumentException("Realm slug must be 3-32 lowercase letters, digits or hyphens.", nameof(slug));
+        if (name.Length is < 3 or > 80)
+            throw new ArgumentException("Realm display name must contain 3-80 characters.", nameof(displayName));
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        Guid realmId;
+        DateTimeOffset createdAt;
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO realms(slug, display_name, status)
+            VALUES (@slug, @name, 'planned')
+            RETURNING id, created_at;
+            """, connection, transaction))
+        {
+            insert.Parameters.AddWithValue("slug", normalizedSlug);
+            insert.Parameters.AddWithValue("name", name);
+            await using var reader = await insert.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new InvalidOperationException("Realm creation returned no row.");
+            realmId = reader.GetGuid(0);
+            createdAt = reader.GetFieldValue<DateTimeOffset>(1);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "realm.created",
+            "realm", realmId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { slug = normalizedSlug, displayName = name, status = "planned" }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminRealmSummary(realmId, normalizedSlug, name, "planned", createdAt, 0);
+    }
+
+    public async Task<AdminRealmSummary> SetRealmStatusAsync(
+        Guid actorId, Guid realmId, string status, string reason, CancellationToken ct = default)
+    {
+        var normalizedStatus = status?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedStatus is not ("planned" or "open" or "maintenance" or "closed"))
+            throw new ArgumentException("Unsupported realm status.", nameof(status));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        string currentStatus, slug, name;
+        DateTimeOffset createdAt;
+        int activeCharacters;
+        await using (var read = new NpgsqlCommand("""
+            SELECT r.status, r.slug, r.display_name, r.created_at,
+                   count(pc.id) FILTER (WHERE pc.deleted_at IS NULL)::int
+              FROM realms r
+              LEFT JOIN player_characters pc ON pc.realm_id = r.id
+             WHERE r.id = @id
+             GROUP BY r.id
+             FOR UPDATE OF r;
+            """, connection, transaction))
+        {
+            read.Parameters.AddWithValue("id", realmId);
+            await using var reader = await read.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new KeyNotFoundException("Realm not found.");
+            currentStatus = reader.GetString(0);
+            slug = reader.GetString(1);
+            name = reader.GetString(2);
+            createdAt = reader.GetFieldValue<DateTimeOffset>(3);
+            activeCharacters = reader.GetInt32(4);
+        }
+
+        if (currentStatus == "closed")
+            throw new InvalidOperationException("A closed realm cannot be reopened through this endpoint.");
+        if (currentStatus == normalizedStatus)
+            throw new InvalidOperationException("Realm already has this status.");
+        if (normalizedStatus == "closed" && activeCharacters > 0)
+            throw new InvalidOperationException("A realm with active characters cannot be closed before a migration/merge process exists.");
+        if (currentStatus == "open" && normalizedStatus != "open")
+        {
+            await using var openCount = new NpgsqlCommand(
+                "SELECT count(*) FROM realms WHERE status = 'open';", connection, transaction);
+            if (Convert.ToInt32(await openCount.ExecuteScalarAsync(ct)) <= 1)
+                throw new InvalidOperationException("The last open realm cannot be taken offline.");
+        }
+
+        await using (var update = new NpgsqlCommand(
+            "UPDATE realms SET status = @status WHERE id = @id;", connection, transaction))
+        {
+            update.Parameters.AddWithValue("status", normalizedStatus);
+            update.Parameters.AddWithValue("id", realmId);
+            await update.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "realm.status_changed",
+            "realm", realmId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { previousStatus = currentStatus, newStatus = normalizedStatus }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminRealmSummary(realmId, slug, name, normalizedStatus, createdAt, activeCharacters);
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
