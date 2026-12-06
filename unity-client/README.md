@@ -34,3 +34,8 @@ The client scripts are committed, but no Unity Editor import, scene generation, 
 - Set the API base URL on the AccountApiClient to the development backend reachable from the Unity machine. The default `https://localhost:5001` is only a local development placeholder; a remote Unity device cannot use its own localhost to reach another machine.
 - The generated world-map scene now attaches the account API, in-memory session, development login/character HUD, server map renderer and March journey animator binding. It remains a prototype scene until opened and validated in Unity Editor.
 - These scripts have been committed but have not yet been imported or compiled by Unity Editor. HTTPS development certificate trust and cross-origin policy must be checked when a Unity client connects from a different machine.
+
+
+## Castle API and construction prototype
+
+`CastleApiClient` loads the selected character's server-authoritative castle state and starts building upgrades using a fresh idempotency key. The temporary AccountPrototypeHud displays castle level, resource balances, building levels and active construction queue count. The generated world-map scene attaches this client automatically. The server remains authoritative for costs, queue slots, completion times and building levels.
