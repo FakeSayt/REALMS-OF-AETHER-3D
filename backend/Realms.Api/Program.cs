@@ -674,6 +674,72 @@ adminRoutes.MapPost("/characters/{characterId:guid}/resources/grant", async (Gui
     }
 });
 
+
+adminRoutes.MapGet("/items", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetItemCatalogAsync(ct));
+});
+
+adminRoutes.MapPost("/items", async (AdminCreateItemRequest request, HttpContext context,
+    AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Created($"/api/v1/admin/items/{request.Id}",
+            await admins.CreateItemDefinitionAsync(actor.AccountId, request.Id, request.DisplayName,
+                request.Description, request.ItemType, request.MaxStack, request.Reason, ct));
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "item_creation_rejected", message = ex.Message });
+    }
+    catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+    {
+        return Results.Conflict(new { error = "item_id_exists" });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_item_definition", message = ex.Message });
+    }
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/items/grant", async (Guid characterId,
+    AdminGrantItemsRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.GrantItemsAsync(actor.AccountId, characterId,
+            request.ItemId, request.Amount, request.IdempotencyKey, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { error = "item_or_character_not_found", message = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "item_grant_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_item_grant", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -742,3 +808,6 @@ internal sealed record UpgradeImmortalSkillRequest(string IdempotencyKey);
 internal sealed record SetAdminPlayerStatusRequest(string Status, string Reason);
 
 internal sealed record AdminGrantResourcesRequest(string ResourceType, long Amount, string IdempotencyKey, string Reason);
+
+internal sealed record AdminCreateItemRequest(string Id, string DisplayName, string Description, string ItemType, long MaxStack, string Reason);
+internal sealed record AdminGrantItemsRequest(string ItemId, long Amount, string IdempotencyKey, string Reason);
