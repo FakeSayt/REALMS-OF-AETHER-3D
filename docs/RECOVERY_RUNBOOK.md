@@ -107,6 +107,7 @@ Apply in ascending order to a new disposable/local DB:
 - 0026 realm-scoped timed chat mutes
 - 0027 idempotent admin Dragon grant ledger
 - 0028 idempotent admin Immortal grant ledger
+- 0029 admin-managed event definitions and scheduling
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
@@ -122,7 +123,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - API-hosted development console: `/admin/`; source page: `admin-web/index.html`.
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
-- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, owner-only audited role management, and manual realm creation/status management. Grants and progression changes require owner/administrator; player search supports owner/administrator/support.
+- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, owner-only audited role management, manual realm lifecycle and event scheduling. Event management allows event_manager, owner and administrator; grants/progression/realm changes require owner/administrator.
 - Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
 - Latest backend CI run: 47668892671, commit 681a54a425e616d68e1b67f4b28e69bd02d22727, success: migrations 0001–0028, schema smoke checks, .NET Release build and all 58 tests. This does not compile Unity or verify the web UI in a real browser.
 
@@ -131,7 +132,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Migrations 0024 and 0025 add item definitions/inventory/ledger and troop grant ledger.
 - AdminService supports owner/admin resource grants, item catalog/custom item definitions/item grants, troop catalog/grants and Castle level override. Admin grants require a reason and idempotency key; each is transactional and audited.
 - Troop grants affect reserve inventory only; no March or garrison allocation is changed.
-- Item consumption and actual gameplay effects are not implemented. Realm controls operate on logical realm records only; cloud capacity provisioning, realm merging/migration and transfer of existing characters are not implemented.
+- Item consumption and actual gameplay effects are not implemented. Event schedules do not yet run game activities or distribute rewards. Analytics do not include online presence or revenue. Realm controls operate on logical realm records only; cloud capacity provisioning, realm merging/migration and transfer of existing characters are not implemented.
 - The admin console source and API-hosted copy must be kept synchronized.
 
 ### Chat moderation
@@ -185,6 +186,7 @@ Always check for a newer run.
 - Migration 0026: `database/migrations/0026_realm_chat_moderation.sql` adds realm-scoped timed chat mutes.
 - Migration 0027: `database/migrations/0027_admin_dragon_grants.sql` adds idempotent Dragon grant records.
 - Migration 0028: `database/migrations/0028_admin_immortal_grants.sql` adds idempotent Immortal grant records and ownership linkage.
+- Migration 0029: `database/migrations/0029_admin_game_events.sql` adds admin event definitions and scheduling lifecycle.
 - Admin services: `backend/Realms.Infrastructure/Administration/`; chat service: `backend/Realms.Infrastructure/Chat/ChatService.cs`.
 - API admin endpoints: `GET /api/v1/admin/me`, `GET /api/v1/admin/audit`.
 - API chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`.
