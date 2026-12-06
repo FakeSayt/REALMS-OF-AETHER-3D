@@ -8,7 +8,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0029 committed.
+- Database migrations: 0001–0030 committed.
 - Latest backend CI: run 47669370005, commit aa669021bbc48e13a347f051a193747dc2ee7fea, completed successfully: migrations 0001–0029 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 61 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
@@ -140,14 +140,15 @@ The current admin console, role controls, player management, grants, progression
 - Owner/administrator can lock/unlock accounts with a required reason. Locking revokes active sessions; self-lock and owner-lock are blocked.
 - Resource grants cover Food, Wood, Stone, Gold and Crystals. Wallet, resource ledger and audit update atomically; every grant requires reason/idempotency key and is bounded.
 - Migration 0024 adds 10 seeded items, custom item definitions, character inventory and transaction ledger. Owner/administrator can create custom items and grant them with stack caps, audit and idempotency. Item use/effects are not wired into gameplay.
-- Troop grants use a dedicated ledger and do not alter March/garrison allocations. Owner/administrator can grant existing troop types.
+- Troop grants use a dedicated ledger and do not alter March/garrison allocations. Owner/administrator can grant existing troop types. The admin console can inspect each character's healthy/wounded/allocated/free troop totals, discover March/garrison IDs, and set or clear allocations for an idle unlocked March or garrison. Aggregate healthy troop availability is checked transactionally; changes require an idempotency key and are audited.
 - Castle level editing updates character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
 - Immortal/Dragon catalogs and character rosters are available to owner/administrator. Admins can grant units and edit level (1–100), stars (1–6) and XP; changes are transactional and audited.
 - In-game world chat supports `/help`, `/announce <message>` (owner/admin/event_manager), `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` (owner/admin/moderator). Mutes are realm-scoped, expire automatically, block sending and are audited. Owner/admin accounts cannot be muted by chat commands. Alliance/private chat remain pending.
 - Logical realm administration supports creating realms and changing planned/open/maintenance/closed status. It prevents closing populated realms, taking the last open realm offline, reopening closed realms, and races with new character creation. This is not cloud server provisioning; capacity, merge and migration are not implemented.
 - Event managers, owners and administrators can create draft events, set schedules and transition draft → scheduled → active → ended/cancelled. Changes are audited; no automatic event worker, player participation or reward distribution is connected.
+- Reusable reward bundles can contain up to 30 resource, item and troop entries. Owner/administrator can create bundles and grant them to a character; the entire grant is atomic, item stack caps are enforced, all relevant ledgers and audit entries are written, and retries are idempotent. Bundle contents are currently limited to resources/items/troops; Immortals and Dragons are still granted through their separate tools.
 - Operational analytics shows total/active accounts, active characters, open realms, recent chat messages and admin actions. It does not report online presence, revenue or retention.
-- Still missing from the full operations dashboard: troop allocation editing, reward bundles, true maintenance suspension for existing sessions, realm capacity/cloud provisioning and merge/migration, event workers/rewards/participation, online/revenue/retention analytics, item consumption/effects, advanced moderation and payment workflows.
+- Still missing from the full operations dashboard: true maintenance suspension for existing sessions, realm capacity/cloud provisioning and merge/migration, event workers/rewards/participation, online/revenue/retention analytics, item consumption/effects, advanced moderation and payment workflows.
 - Latest backend CI: run 47669370005, commit aa669021bbc48e13a347f051a193747dc2ee7fea, success — migrations 0001–0029, PostgreSQL schema smoke checks, .NET Release build and all 61 tests passed. CI does not compile Unity or validate the browser UI.
 
 ## Not implemented / planned
