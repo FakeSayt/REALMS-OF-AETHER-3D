@@ -93,6 +93,7 @@ Apply in ascending order to a new disposable/local DB:
 - 0015 monster loot rewards
 - 0016 local world regions
 - 0017 March gathering
+- 0018 starter Immortals and March I formation
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
