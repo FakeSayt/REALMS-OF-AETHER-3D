@@ -36,8 +36,9 @@ Current migrations:
 28. 0028_admin_immortal_grants.sql — idempotent audited admin Immortal grants and automatic skill initialization.
 29. 0029_admin_game_events.sql — event definitions, scheduling windows, status and admin attribution.
 30. 0030_admin_troop_allocations_and_reward_bundles.sql — audited admin troop allocation changes, reusable resource/item/troop reward bundles and exact-once bundle grants.
+31. 0031_global_maintenance_mode.sql — persistent global maintenance switch and player-facing message.
 
-Migrations 0001–0030 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0031 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - Troop progression now contains T1–T10 for infantry, cavalry, archers, and magic. T4–T10 stat, cost, and training curves are initial balance values and should be tuned using combat and economy telemetry.
