@@ -192,6 +192,8 @@ World chat currently supports:
 
 Mutes are scoped to the current realm, automatically expire, block further chat messages and are recorded in the admin audit log. Owner and administrator accounts are protected from chat-command mutes.
 
+- The owner-only admin role panel can assign/revoke admin roles, inspect assigned roles, and prevents removing the final owner. Immortal/Dragon grant and progression tools are available to owner/administrator.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
