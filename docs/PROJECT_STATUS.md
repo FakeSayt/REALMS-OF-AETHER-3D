@@ -8,8 +8,8 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0018 committed.
-- CI: run 47650225485, commit eb552f7c, success. It applied migrations 0001–0018 to disposable PostgreSQL 17, ran the character initialization smoke test, built Release and passed 41 tests including four PostgreSQL integration tests.
+- Database migrations: 0001–0020 committed.
+- CI: run 47655290349, commit a44fcb43, build and test steps completed successfully. It applied migrations 0001–0020 to disposable PostgreSQL 17, ran the expanded character initialization smoke test, built Release and ran the backend test suite. GitHub Actions cleanup was still finishing at the last status check.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -51,7 +51,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Troop training calculator/service/API, one active queue, barracks requirements, research training-speed bonus, ledger and completion history.
 - Troop allocation service/API for March/garrison with ownership and available-inventory checks.
 - Hospital/healing service/API with wounded troops and one healing queue.
-- Current troop seed is T1–T3 for each of four troop classes; T4–T10 remain to be added.
+- Troop progression includes T1–T10 for infantry, cavalry, archers and magic. T4–T10 combat/cost/training curves are initial balance data and require later telemetry tuning.
 - Hospital balance values are provisional.
 
 ### Combat and reports
@@ -63,7 +63,13 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Casualty calculator and idempotent application to troop inventory, wounded counts and March allocations. Default 70% wounded/30% permanent losses is provisional.
 - PvE ordinary-monster resolution for a March that has arrived at its target on attack/hunt mission.
 - Configurable Food/Wood/Gold monster rewards and unique reward claims.
-- Further PostgreSQL integration, concurrency and failure-injection tests are still required. Report save, casualties and rewards are not one end-to-end atomic operation.
+- Concurrent PvE same-command retry and concurrent gather claim tests now exercise idempotency against PostgreSQL. Further PvP and failure-injection coverage is still required. Report save, casualties and rewards are not one end-to-end atomic operation.
+
+### Immortals and skills
+- Migration 0020 adds two role-based skills for each of six Immortal roles (12 skill definitions total), per-owned-Immortal skill levels, automatic initialization for new Immortals and safe backfill for existing collections.
+- Authenticated `GET /api/v1/characters/{characterId}/immortals` returns the owned roster, base stats, level, stars, experience and skill progress; account ownership is checked server-side.
+- Unity `ImmortalApiClient` can request and deserialize the roster for future UI integration.
+- Skill upgrade commands, XP acquisition, skill effects in battle calculations and a finished roster UI remain future work.
 
 ### World map and Marches
 - Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims. Migration 0018 grants five common starter Immortals and fills the first March formation.
