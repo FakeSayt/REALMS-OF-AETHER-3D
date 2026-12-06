@@ -181,6 +181,17 @@ The backend controls travel arrival using database time. A client cannot skip th
 
 - In world chat, owner/administrator/moderator can use `/mute <nickname> <minutes> <reason>` (1–10,080 minutes) and `/unmute <nickname> <reason>`. Mutes are realm-scoped, enforced by the backend and written to the admin audit log. Staff accounts are protected from these player moderation commands.
 
+
+## Admin chat commands
+
+World chat currently supports:
+- `/help` — list available commands.
+- `/announce <message>` — owner, administrator or event_manager; sends a system announcement visible in world chat.
+- `/mute <accountId> <minutes> <reason>` — owner, administrator or moderator; duration is 1–10,080 minutes. Use the account ID shown in admin player search.
+- `/unmute <accountId>` — owner, administrator or moderator; lifts the active realm mute.
+
+Mutes are scoped to the current realm, automatically expire, block further chat messages and are recorded in the admin audit log. Owner and administrator accounts are protected from chat-command mutes.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
