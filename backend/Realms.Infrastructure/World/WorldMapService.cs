@@ -386,6 +386,18 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
             throw new WorldMapRequestException("journey_state_changed", "Journey state changed; refresh and retry.");
         var result = ReadJourney(reader);
         await reader.CloseAsync();
+
+        await using (var march = new NpgsqlCommand("""
+            UPDATE character_marches SET status = 'returning'
+             WHERE id = @march_id AND character_id = @character_id AND status = 'marching';
+            """, connection, transaction))
+        {
+            march.Parameters.AddWithValue("march_id", marchId);
+            march.Parameters.AddWithValue("character_id", characterId);
+            if (await march.ExecuteNonQueryAsync(cancellationToken) != 1)
+                throw new WorldMapRequestException("march_state_changed", "March status changed; refresh and retry.");
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
