@@ -336,7 +336,8 @@ internal sealed record CreateCharacterRequest(string RealmSlug, string Nickname)
 internal sealed record LoginRequest(string Email, string Password);
 internal sealed record StartBuildingUpgradeRequest(string IdempotencyKey);
 internal sealed record StartResearchRequest(string IdempotencyKey);
-internal sealed record StartTroopTrainingRequest(string TroopId, int Quantity, string IdempotencyKey);\ninternal sealed record SetTroopAllocationRequest(string TroopId, string AssignmentType, Guid AssignmentId, long Quantity);
+internal sealed record StartTroopTrainingRequest(string TroopId, int Quantity, string IdempotencyKey);
+internal sealed record SetTroopAllocationRequest(string TroopId, string AssignmentType, Guid AssignmentId, long Quantity);
 internal sealed record AuthResponse(
     Guid AccountId,
     string Email,
