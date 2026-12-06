@@ -105,6 +105,8 @@ Apply in ascending order to a new disposable/local DB:
 - 0024 item catalog, per-character inventory and item transaction ledger
 - 0025 troop inventory transaction ledger for admin grants
 - 0026 realm-scoped timed chat mutes
+- 0027 idempotent admin Dragon grant ledger
+- 0028 idempotent admin Immortal grant ledger
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
@@ -120,7 +122,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - API-hosted development console: `/admin/`; source page: `admin-web/index.html`.
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
-- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override and Immortal/Dragon level/star/XP editing, with audit and idempotency. Resource/item/troop grants and progression changes require owner/administrator; player search supports owner/administrator/support.
+- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, plus owner-only audited role management. Grants and progression changes require owner/administrator; player search supports owner/administrator/support.
 - Item effects/consumption are not wired into gameplay. Not yet implemented: Immortal/Dragon progression edits, troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
 - Latest backend CI run: 47667759859, commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5, success: migrations 0001–0026, schema smoke checks, .NET Release build and all 55 tests. This does not compile Unity or verify the web UI in a real browser.
 
@@ -166,6 +168,8 @@ Always check for a newer run.
 - Migration 0024: `database/migrations/0024_item_inventory_and_ledger.sql` adds the item catalog, 10 seeded items, per-character inventory, initialization trigger and item transaction ledger.
 - Migration 0025: `database/migrations/0025_troop_inventory_ledger.sql` adds an idempotent troop grant ledger.
 - Migration 0026: `database/migrations/0026_realm_chat_moderation.sql` adds realm-scoped timed chat mutes.
+- Migration 0027: `database/migrations/0027_admin_dragon_grants.sql` adds idempotent Dragon grant records.
+- Migration 0028: `database/migrations/0028_admin_immortal_grants.sql` adds idempotent Immortal grant records and ownership linkage.
 - Admin services: `backend/Realms.Infrastructure/Administration/`; chat service: `backend/Realms.Infrastructure/Chat/ChatService.cs`.
 - API admin endpoints: `GET /api/v1/admin/me`, `GET /api/v1/admin/audit`.
 - API chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`.
