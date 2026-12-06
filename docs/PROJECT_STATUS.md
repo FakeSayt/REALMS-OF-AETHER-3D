@@ -157,6 +157,13 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - The admin panel is still a development console, not a complete operations dashboard. Character progression editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
 - GitHub Actions run 47666709939 (commit 7f2adf62e5180f6573651514623747b347f3c852) completed successfully: migrations 0001–0024, schema smoke checks, .NET Release build and all 50 tests passed. CI does not compile Unity or validate the browser UI.
 
+
+- Admin resource grants: owner/administrator-only, transactional balance update + economy ledger + audit, idempotency key.
+- Admin item catalog: ten starter definitions, custom item definition creation, stack-limited grants, item transaction ledger and audit. Item consumption/effects are not yet implemented.
+- Admin Castle level override: keeps player character and Main Castle building levels consistent, blocks unsafe downgrade below other current/queued buildings, audit required.
+- Admin troop grants: catalog and reserve inventory grants, troop transaction ledger, audit and idempotent retry; grants do not alter March/garrison assignments.
+- GitHub Actions run 47666709939 passed migrations 0001–0024 and 50 tests. Migration 0025 and the new admin troop grant endpoint/tests are now in progress and must be validated by the latest CI run.
+
 ## Not implemented / planned
 
 - Unity Editor-validated end-to-end playable loop and Windows build.
@@ -167,7 +174,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - T4–T10 troops, final balance and full battle skill system/replay.
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
-- Complete admin operations dashboard: resource/item grants, progression editing, server/realm management, events, analytics and full moderation workflows.
+- Complete admin operations dashboard: server/realm management, events, analytics, item use/effects, deeper progression editing and full moderation workflows.
 - Google/Steam login, email verification, password reset.
 - Production hosting, deployment, monitoring, backups and load/security testing.
 
