@@ -22,7 +22,7 @@ Current migrations:
 14. 0014_world_map_and_march_travel.sql — realm hex tiles, world objects, character castle spawns, and idempotent March journeys.
 15. 0015_monster_loot_rewards.sql — configurable resource loot and one-time monster reward claims.
 
-Migrations 0001–0014 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. They have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0015 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - The first troop seed contains T1–T3 for the four troop classes. T4–T10 remain data to be balanced and seeded.
