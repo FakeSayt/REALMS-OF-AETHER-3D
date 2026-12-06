@@ -91,7 +91,10 @@ public sealed class BattleSimulatorTests
         var defender = Build("d", 0);
         var baseline = BattleSimulator.Simulate(Build("a", 0), defender);
         var enhanced = BattleSimulator.Simulate(Build("a", 0.5), defender);
-        Assert.True(enhanced.RoundLog.Sum(x => x.Damage) > baseline.RoundLog.Sum(x => x.Damage));
+        Assert.Contains(enhanced.RoundLog, hit =>
+            hit.ActingUnitId.StartsWith("a-", StringComparison.Ordinal) && hit.Damage > 1000);
+        Assert.DoesNotContain(baseline.RoundLog, hit =>
+            hit.ActingUnitId.StartsWith("a-", StringComparison.Ordinal) && hit.Damage > 1000);
     }
 
     [Fact]
