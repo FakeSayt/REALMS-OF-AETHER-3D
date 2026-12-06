@@ -18,7 +18,8 @@ Current migrations:
 10. 0010_backfill_character_research.sql — initializes research progress for characters that existed before migration 0009.
 11. 0011_hospital_healing.sql — hospital capacity rules, wounded troop recovery queue, and healing history.
 12. 0012_battle_reports.sql — immutable battle snapshots, outcomes, round logs, and character report indexes.
-13. 0013_battle_casualty_application.sql — per-side troop survivor snapshots and idempotent casualty application ledger.\n14. 0014_world_map_and_march_travel.sql — realm hex tiles, world objects, character castle spawns, and idempotent March journeys.
+13. 0013_battle_casualty_application.sql — per-side troop survivor snapshots and idempotent casualty application ledger.
+14. 0014_world_map_and_march_travel.sql — realm hex tiles, world objects, character castle spawns, and idempotent March journeys.
 
 Migrations 0001–0014 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. They have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
