@@ -269,7 +269,7 @@ Status labels:
 - Arrival processing is request-driven, not a background worker.
 - Unity map API/renderer/animator scripts are committed but not imported/tested in Unity Editor.
 - Unity AccountApiClient, in-memory GameSession, CastleApiClient and temporary AccountPrototypeHud are committed; the generated world-map scene wires account login, castle state/upgrades, world API, server map renderer and March animator. Still untested in Unity Editor.
-- CI run 47649965422, commit 4bf51b3b, succeeded: migrations 0001–0018, character initialization smoke test, .NET restore, Release build and 40 tests. Three PostgreSQL integration tests execute real March dispatch, arrival, gather idempotency, return and ownership checks. Always check for a newer run.
+- CI run 47650225485, commit eb552f7c, succeeded: migrations 0001–0018, character initialization smoke test, .NET restore, Release build and 41 tests. Four PostgreSQL integration tests execute March dispatch, arrival, gathering/return, ownership, PvE battle reports, casualty idempotency and monster reward retries. Always check for a newer run.
 
 ### 4.6 Unity client — PROTOTYPE; NOT TESTED IN UNITY
 Committed:
@@ -297,7 +297,7 @@ Not done:
 ### Priority 0 — reconcile and harden current vertical slice
 1. Inspect latest main and run CI.
 2. Review migrations 0001–0018 against actual service SQL, especially troop inventory/wounded columns, resource ledger constraints, world object uniqueness and character deletion semantics.
-3. PostgreSQL integration tests now execute real March dispatch, arrival, gather/retry/return, wallet/ledger exact-once behavior, ownership rejection and idempotency-key mismatch. Extend this with:
+3. PostgreSQL integration tests now execute March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection, idempotency-key mismatch, PvE battle report persistence, casualty marker and monster reward retry. Extend this with:
    - create account/character;
    - create March formation and allocations;
    - dispatch March;
