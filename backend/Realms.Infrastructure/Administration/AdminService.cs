@@ -886,8 +886,9 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             sum.Parameters.AddWithValue("type", type);
             sum.Parameters.AddWithValue("assignment_id", assignmentId);
             var elsewhere = (long)(await sum.ExecuteScalarAsync(ct) ?? 0L);
-            if (quantity > healthy - elsewhere)
-                throw new InvalidOperationException($"Only {Math.Max(0, healthy - elsewhere)} unallocated healthy troops are available.");
+            var available = healthy >= elsewhere ? healthy - elsewhere : 0;
+            if (quantity > available)
+                throw new InvalidOperationException($"Only {available} unallocated healthy troops are available.");
         }
 
         if (quantity == 0)
