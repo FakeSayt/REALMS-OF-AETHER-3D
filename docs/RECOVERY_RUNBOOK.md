@@ -117,8 +117,8 @@ Unity scripts are committed, including AccountApiClient, in-memory GameSession a
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest verified CI success: run 47657156737, commit 193f3b2d49887dc8c8d96f2a1fd70c20d3dd1a18. It applied migrations 0001–0022 to disposable PostgreSQL 17, passed Release build and all 45 tests. Coverage includes concurrent PvP retry, Immortal skill upgrade exact-once Gold spending, combat snapshot stat bonus and concurrent PvE exact-once Immortal XP awards:
-  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47657156737
+- Latest verified CI success: run 47657417436, commit 3e27f5fd4a5b2d58c7aed1f40c8193f473e53f96. It applied migrations 0001–0022 to disposable PostgreSQL 17, passed Release build and all 45 tests. Coverage includes concurrent PvP retry, Immortal skill upgrade exact-once Gold spending, combat stat bonus, automatic XP level-up, and exact-once XP awards for both PvE and PvP participants:
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47657417436
 
 Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
@@ -182,7 +182,7 @@ Open Unity:
 ## 7. Exact next task
 Start with Priority 0 in MASTER_GAME_PLAN.md:
 1. Check latest CI and main commit.
-2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService, ImmortalExperienceService and migrations 0001–0022 for schema/SQL correctness. Latest CI run 47657156737 passed; continue with level-up thresholds and the remaining skill effects.
+2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService, ImmortalExperienceService and migrations 0001–0022 for schema/SQL correctness. Latest CI run 47657417436 passed; continue with final level-up/balance tuning and the remaining skill effects.
 3. PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection, idempotency-key mismatch, PvE monster report persistence, casualty application marker and reward exact-once retry. Add the next suite for concurrent duplicate claims, failure injection/atomicity and deleted-character access.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
