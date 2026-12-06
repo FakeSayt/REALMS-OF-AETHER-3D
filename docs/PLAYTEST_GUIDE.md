@@ -31,7 +31,7 @@ The battle simulation, progression, costs, rewards, and character ownership are 
 From the repository root, open PowerShell and start the local database plus API:
 
 ```powershell
-.\\scripts\\Start-Local-Playtest.ps1
+.\scripts\\Start-Local-Playtest.ps1
 ```
 
 This uses Docker Compose to start PostgreSQL 17 on localhost port 5433 (to avoid colliding with an existing local PostgreSQL server), initializes a fresh development database with all migration files, and runs the API on port 5000. Keep this window open while playing. The named Docker volume persists between runs; migrations are automatically replayed only when the database volume is first initialized.
@@ -39,14 +39,14 @@ This uses Docker Compose to start PostgreSQL 17 on localhost port 5433 (to avoid
 To generate the Unity scene and build the Windows x86_64 player, open a second PowerShell window:
 
 ```powershell
-.\\scripts\\Build-Windows-Playtest.ps1
+.\scripts\\Build-Windows-Playtest.ps1
 ```
 
-The script finds a Unity Editor installation, generates `Assets/Scenes/WorldMapPrototype.unity`, and builds `unity-client/Builds/Windows/REALMS_OF_AETHER_3D.exe`. If Unity is installed in a custom location, pass `-UnityEditorPath "C:\\Path\\To\\Unity.exe"`. Unity 6 and Windows Build Support must be installed, and the Editor must be licensed. Review `unity-windows-build.log` if the build fails.
+The script finds a Unity Editor installation, generates `Assets/Scenes/WorldMapPrototype.unity`, and builds `unity-client/Builds/Windows/REALMS_OF_AETHER_3D.exe`. If Unity is installed in a custom location, pass `-UnityEditorPath "C:\Path\\To\\Unity.exe"`. Unity 6 and Windows Build Support must be installed, and the Editor must be licensed. Review `unity-windows-build.log` if the build fails.
 
 After a successful build, leave the API running, launch the executable, and use the development HUD to register a test account or log in.
 
-After testing, close the game, stop the API with Ctrl+C, then run `\\.\\scripts\\Stop-Local-Playtest.ps1` to stop PostgreSQL while preserving your local test data.
+After testing, close the game, stop the API with Ctrl+C, then run `\\.\scripts\\Stop-Local-Playtest.ps1` to stop PostgreSQL while preserving your local test data.
 
 ## 1. Prepare PostgreSQL
 
