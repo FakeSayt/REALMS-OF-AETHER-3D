@@ -187,7 +187,7 @@ namespace RealmsOfAether.Client
                     {
                         if (chatApi != null && chatApi.ConfigureFromSession()) chatApi.LoadWorldChat();
                     }
-                    GUILayout.Label("Commands: /help · /announce (admin)");
+                    GUILayout.Label("Commands: /help · /announce (admin) · /mute /unmute (moderator+)");
                     GUILayout.EndHorizontal();
                     chatScroll = GUILayout.BeginScrollView(chatScroll, GUILayout.Height(115f));
                     for (var chatIndex = 0; chatIndex < chatMessages.Length; chatIndex++)
