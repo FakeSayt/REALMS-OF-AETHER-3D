@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<AcademyResearchService>();
         services.AddScoped<TroopTrainingService>();
         services.AddScoped<ImmortalProgressionService>();
+        services.AddScoped<ImmortalSkillUpgradeService>();
         services.AddScoped<TroopAllocationService>();
         services.AddScoped<HospitalService>();
         services.AddScoped<BattleReportService>();
