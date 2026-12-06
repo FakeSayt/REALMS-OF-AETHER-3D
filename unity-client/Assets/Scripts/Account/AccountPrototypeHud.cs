@@ -12,6 +12,7 @@ namespace RealmsOfAether.Client
     {
         [SerializeField] private AccountApiClient accountApi;
         [SerializeField] private WorldMapApiClient worldApi;
+        [SerializeField] private CastleApiClient castleApi;
         [SerializeField] private WorldMapRuntimeRenderer worldRenderer;
 
         private string email = "";
@@ -21,11 +22,14 @@ namespace RealmsOfAether.Client
         private RealmDto[] realms = new RealmDto[0];
         private CharacterDto[] characters = new CharacterDto[0];
         private string message = "Log in or create an account to connect to your realm.";
+        private CastleStateDto castleState;
+        private Vector2 castleScroll;
 
         private void Awake()
         {
             if (accountApi == null) accountApi = GetComponent<AccountApiClient>();
             if (worldApi == null) worldApi = GetComponent<WorldMapApiClient>();
+            if (castleApi == null) castleApi = GetComponent<CastleApiClient>();
             if (worldRenderer == null) worldRenderer = GetComponent<WorldMapRuntimeRenderer>();
         }
 
@@ -38,6 +42,12 @@ namespace RealmsOfAether.Client
                 accountApi.CharactersLoaded += OnCharactersLoaded;
                 accountApi.CharacterCreated += OnCharacterCreated;
                 accountApi.RequestFailed += OnRequestFailed;
+            }
+            if (castleApi != null)
+            {
+                castleApi.CastleLoaded += OnCastleLoaded;
+                castleApi.UpgradeStarted += OnUpgradeStarted;
+                castleApi.RequestFailed += OnRequestFailed;
             }
             if (worldApi != null)
             {
@@ -56,6 +66,12 @@ namespace RealmsOfAether.Client
                 accountApi.CharactersLoaded -= OnCharactersLoaded;
                 accountApi.CharacterCreated -= OnCharacterCreated;
                 accountApi.RequestFailed -= OnRequestFailed;
+            }
+            if (castleApi != null)
+            {
+                castleApi.CastleLoaded -= OnCastleLoaded;
+                castleApi.UpgradeStarted -= OnUpgradeStarted;
+                castleApi.RequestFailed -= OnRequestFailed;
             }
             if (worldApi != null)
             {
@@ -122,9 +138,38 @@ namespace RealmsOfAether.Client
                     if (worldApi != null && worldApi.ConfigureFromSession())
                         worldApi.LoadMap(12);
                 }
+                if (GUILayout.Button("Load castle")) castleApi?.LoadCastle();
                 GUI.enabled = true;
                 if (GUILayout.Button("Logout")) accountApi?.Logout();
                 GUILayout.EndHorizontal();
+
+                if (castleState != null)
+                {
+                    GUILayout.Space(4f);
+                    GUILayout.Label("Castle level " + castleState.castleLevel);
+                    if (castleState.resources != null)
+                        GUILayout.Label("Food " + castleState.resources.food
+                            + "  Wood " + castleState.resources.wood
+                            + "  Stone " + castleState.resources.stone
+                            + "  Gold " + castleState.resources.gold);
+                    GUILayout.Label("Buildings • press Upgrade to start a server-timed queue");
+                    castleScroll = GUILayout.BeginScrollView(castleScroll, GUILayout.Height(170f));
+                    if (castleState.buildings != null)
+                    {
+                        for (var i = 0; i < castleState.buildings.Length; i++)
+                        {
+                            var building = castleState.buildings[i];
+                            GUILayout.BeginHorizontal();
+                            GUILayout.Label(building.name + " • Lv." + building.level, GUILayout.MinWidth(210f));
+                            if (GUILayout.Button("Upgrade", GUILayout.Width(90f)))
+                                castleApi?.StartUpgrade(building.id);
+                            GUILayout.EndHorizontal();
+                        }
+                    }
+                    GUILayout.EndScrollView();
+                    if (castleState.construction != null)
+                        GUILayout.Label("Active construction queues: " + castleState.construction.Length + " / 3");
+                }
             }
 
             GUILayout.Space(6f);
@@ -163,6 +208,7 @@ namespace RealmsOfAether.Client
                 && worldApi != null && worldApi.ConfigureFromSession())
             {
                 worldApi.LoadMap(12);
+                castleApi?.LoadCastle();
             }
             message = "Loaded " + characters.Length + " character(s).";
         }
@@ -172,6 +218,20 @@ namespace RealmsOfAether.Client
             if (character == null) return;
             message = "Character created: " + character.nickname;
             accountApi.SelectCharacter(character.id);
+        }
+
+        private void OnCastleLoaded(CastleStateDto value)
+        {
+            castleState = value;
+            if (castleState != null)
+                message = "Castle state loaded. " + castleState.buildings.Length + " buildings.";
+        }
+
+        private void OnUpgradeStarted(BuildingUpgradeDto value)
+        {
+            if (value != null)
+                message = "Upgrade started: " + value.buildingId + " to level "
+                    + value.targetLevel + ", queue " + value.queueSlot + ".";
         }
 
         private void OnRequestFailed(string error)
