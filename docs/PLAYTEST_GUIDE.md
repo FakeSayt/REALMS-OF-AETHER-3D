@@ -196,6 +196,8 @@ Mutes are scoped to the current realm, automatically expire, block further chat 
 
 - The admin console can list/create realms and change status. New realms start as `planned`; `maintenance` blocks new character creation but does not yet suspend existing sessions. Populated realms cannot be closed, and the last open realm cannot be taken offline.
 
+- The admin console includes event scheduling for owner/administrator/event_manager. Events are created as Draft and can be scheduled, activated after start time, ended or cancelled. Automatic activation, participation and reward delivery are not implemented.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
