@@ -32,17 +32,19 @@ public sealed class AdminEventManagementIntegrationTests
             "scheduled", startsAt, endsAt, "Schedule integration event");
         Assert.Equal("scheduled", scheduled.Status);
 
+        var activeStart = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var activeEnd = activeStart.AddHours(3);
         var active = await service.UpdateGameEventAsync(accountId, created.Id,
-            "active", startsAt, endsAt, "Activate integration event");
+            "active", activeStart, activeEnd, "Activate integration event");
         Assert.Equal("active", active.Status);
 
         var ended = await service.UpdateGameEventAsync(accountId, created.Id,
-            "ended", startsAt, endsAt, "End integration event");
+            "ended", activeStart, activeEnd, "End integration event");
         Assert.Equal("ended", ended.Status);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.UpdateGameEventAsync(accountId, created.Id, "active",
-                startsAt, endsAt, "Cannot reactivate ended event"));
+                activeStart, activeEnd, "Cannot reactivate ended event"));
 
         await using var connection = await dataSource.OpenConnectionAsync();
         await using var audit = new NpgsqlCommand("""
