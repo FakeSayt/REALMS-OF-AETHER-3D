@@ -118,14 +118,15 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Castle scripts: unity-client/Assets/Scripts/Castle/
 - World scripts: unity-client/Assets/Scripts/World/
 - Account/session scripts: unity-client/Assets/Scripts/Account/ (AccountApiClient, GameSession, CastleApiClient, AccountPrototypeHud)
-Unity scripts are committed, including AccountApiClient, in-memory GameSession and authenticated world-map client configuration. Editor import, scene generation, API runtime connection and Windows build have not been verified.
+Unity scripts are committed, including AccountApiClient, in-memory GameSession, authenticated world-map client configuration, server-rendered hex map, Immortal HUD, and active March restoration. Editor import, scene generation, API runtime connection and Windows build have not been verified.
 
 ### CI and local development
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest verified CI success: run 47657417436, commit 3e27f5fd4a5b2d58c7aed1f40c8193f473e53f96. It applied migrations 0001–0022 to disposable PostgreSQL 17, passed Release build and all 45 tests. Coverage includes concurrent PvP retry, Immortal skill upgrade exact-once Gold spending, combat stat bonus, automatic XP level-up, and exact-once XP awards for both PvE and PvP participants:
-  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47657417436
+- Latest verified backend CI success: run 47659405887, commit 31660176a0c2b573d12bf40317989ea992d5a20c. It applied migrations 0001–0022 to disposable PostgreSQL 17, passed the Release build and all 48 tests:
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47659405887
+  This workflow validates backend/database paths only; it does not compile Unity. The latest Unity scripts/build-helper commits have not been compiled or run in Unity Editor.
 
 Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
@@ -189,7 +190,8 @@ Open Unity:
 ## 7. Exact next task
 Start with Priority 0 in MASTER_GAME_PLAN.md:
 1. Check latest CI and main commit.
-2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService, ImmortalExperienceService and migrations 0001–0022 for schema/SQL correctness. Latest CI run 47657417436 passed; continue with final level-up/balance tuning and the remaining skill effects.
+2. Priority 0: run `scripts/Build-Windows-Playtest.ps1` on a Windows machine with activated Unity 6.0.0f1 and Windows Build Support. Resolve compiler/import/build failures, then test login, castle, Immortals, map, March, PvE, gathering and return against the local API started by `scripts/Start-Local-Playtest.ps1`.
+3. If Unity validation passes, test the Windows player on a clean Windows machine. Do not claim a playable build until this is complete.
 3. PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection, idempotency-key mismatch, PvE monster report persistence, casualty application marker and reward exact-once retry. Add the next suite for concurrent duplicate claims, failure injection/atomicity and deleted-character access.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
