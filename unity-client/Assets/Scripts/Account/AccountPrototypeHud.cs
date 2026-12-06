@@ -15,6 +15,7 @@ namespace RealmsOfAether.Client
         [SerializeField] private CastleApiClient castleApi;
         [SerializeField] private WorldMapRuntimeRenderer worldRenderer;
 
+        private string apiBaseUrl = "https://localhost:5001";
         private string email = "";
         private string password = "";
         private string nickname = "";
@@ -85,7 +86,13 @@ namespace RealmsOfAether.Client
         {
             GUILayout.BeginArea(new Rect(18f, 178f, 410f, Screen.height - 198f), GUI.skin.box);
             GUILayout.Label("REALMS OF AETHER • ACCOUNT");
-            GUILayout.Label("API: " + (GameSession.ApiBaseUrl ?? "not configured"));
+            GUILayout.Label("Backend API URL");
+            apiBaseUrl = GUILayout.TextField(apiBaseUrl);
+            if (GUILayout.Button("Apply API URL"))
+            {
+                accountApi?.SetApiBaseUrl(apiBaseUrl);
+                message = "Backend URL set to " + apiBaseUrl.TrimEnd('/');
+            }
             GUILayout.Space(4f);
 
             email = Field("Email", email);
