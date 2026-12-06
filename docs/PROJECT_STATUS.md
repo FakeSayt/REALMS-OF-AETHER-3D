@@ -159,7 +159,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
 - Owner-only role management is implemented with audited grant/revoke operations, idempotent revocation and protection against removing the final owner.
 - Admins can grant Immortals and Dragons from their catalogs with idempotency ledgers; roster endpoints expose IDs and current stats, and owner/administrator can edit level, stars and XP.
-- The admin panel is still a development console, not a complete operations dashboard. Troop allocation editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
+- The admin panel is still a development console, not a complete operations dashboard. Basic realm creation/status management is implemented; realm capacity, merging/migration, maintenance suspension of existing sessions, troop allocation editing, reward bundles, events, analytics, payments and advanced moderation workflows remain unimplemented.
 - GitHub Actions run 47668548998 (commit d040f516af1036c7c4243d836ae9345252d69c22) completed successfully: migrations 0001–0028, schema smoke checks, .NET Release build and all 57 tests passed. CI does not compile Unity or validate the browser UI.
 
 
@@ -173,7 +173,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Final troop balance and full battle skill system/replay (T1–T10 definitions are present).
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
-- Complete admin operations dashboard: server/realm management, events, analytics, item use/effects, deeper progression editing and full moderation workflows.
+- Complete admin operations dashboard: realm capacity/merge/migration, true maintenance mode, events, analytics, item use/effects, deeper progression editing and full moderation workflows.
 - Google/Steam login, email verification, password reset.
 - Production hosting, deployment, monitoring, backups and load/security testing.
 
