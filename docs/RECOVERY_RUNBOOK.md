@@ -102,13 +102,17 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Editor builders: unity-client/Assets/Editor/
 - Castle scripts: unity-client/Assets/Scripts/Castle/
 - World scripts: unity-client/Assets/Scripts/World/
-Unity scripts are committed, but editor import, scene generation, API runtime connection and Windows build have not been verified.
+- Account/session scripts: unity-client/Assets/Scripts/Account/
+Unity scripts are committed, including AccountApiClient, in-memory GameSession and authenticated world-map client configuration. Editor import, scene generation, API runtime connection and Windows build have not been verified.
 
 ### CI and local development
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Last known CI at document creation: run 47598387349, commit caed7dc2, success:
+- Latest CI verified for backend hardening at document update: run 47644714025, commit d14cdda1, success. It includes migration smoke test, Release build and automated tests:
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47644714025
+
+Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
 Always check for a newer run.
 
@@ -174,7 +178,7 @@ Start with Priority 0 in MASTER_GAME_PLAN.md:
 3. Add PostgreSQL integration tests for dispatch/arrival/gather/retry, PvE battle/casualties/rewards/retry and concurrent duplicate claims.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
-6. Then complete Unity login/API/castle/world-map flow as Priority 1.
+6. Then finish Unity login/API/castle/world-map flow as Priority 1. AccountApiClient and GameSession now exist; wire them into the generated scene/HUD and validate in Unity Editor.
 
 ## 8. Recovery prompt for a new assistant
 Copy/paste this after starting a fresh conversation:
