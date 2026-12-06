@@ -60,7 +60,13 @@ PowerShell example:
 
 ```powershell
 $env:ADMIN_BOOTSTRAP_EMAIL = "owner@realms.local"
-$env:ADMIN_BOOTSTRAP_PASSWORD = Read-Host "Choose a unique local test password (16+ characters)"
+$securePassword = Read-Host "Choose a unique local test password (16+ characters)" -AsSecureString
+$passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+try {
+  $env:ADMIN_BOOTSTRAP_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+} finally {
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+}
 .\scripts\Start-Local-Playtest.ps1
 ```
 
