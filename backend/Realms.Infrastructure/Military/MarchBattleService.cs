@@ -142,6 +142,8 @@ public sealed class MarchBattleService(
         var reportId = await reports.SaveAsync("pve", characterId, marchId,
             null, null, "monster", monsterObjectId.ToString(), key,
             attacker.Squad, defender, result, cancellationToken);
+        await VerifyMonsterReportAsync(reportId, characterId, marchId,
+            monsterObjectId, cancellationToken);
         await casualties.ApplyAsync(reportId, cancellationToken);
 
         if (result.Winner == BattleSide.Attacker)
@@ -172,6 +174,27 @@ public sealed class MarchBattleService(
             throw new MarchBattleRequestException("idempotency_key_reused",
                 "This idempotency key was already used for a different battle target.");
         return (reader.GetGuid(0), reader.GetString(1));
+    }
+
+    private async Task VerifyMonsterReportAsync(
+        Guid reportId, Guid characterId, Guid marchId, Guid monsterObjectId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            SELECT attacker_character_id, attacker_march_id, target_type, target_id
+              FROM battle_reports
+             WHERE id = @report_id;
+            """, connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)
+            || reader.GetGuid(0) != characterId
+            || reader.IsDBNull(1) || reader.GetGuid(1) != marchId
+            || reader.IsDBNull(2) || reader.GetString(2) != "monster"
+            || reader.IsDBNull(3) || reader.GetString(3) != monsterObjectId.ToString())
+            throw new MarchBattleRequestException("idempotency_key_reused",
+                "This idempotency key was already used for a different battle.");
     }
 
     private async Task MarkMonsterDefeatedAsync(
