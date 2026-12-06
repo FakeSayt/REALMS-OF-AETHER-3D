@@ -157,10 +157,21 @@ public sealed class WorldMapServiceIntegrationTests
         await using var dataSource = NpgsqlDataSource.Create(connectionString);
         var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
         var service = new AdminService(dataSource);
+        var immortalCatalog = await service.GetImmortalCatalogAsync();
+        Assert.NotEmpty(immortalCatalog);
+        const string immortalGrantKey = "integration-admin-immortal-grant-001";
+        var firstImmortalGrant = await service.GrantImmortalAsync(accountId, characterId,
+            immortalCatalog[0].Id, immortalGrantKey, "Integration test Immortal grant");
+        var retryImmortalGrant = await service.GrantImmortalAsync(accountId, characterId,
+            immortalCatalog[0].Id, immortalGrantKey, "Integration test Immortal grant");
+        Assert.False(firstImmortalGrant.AlreadyProcessed);
+        Assert.True(retryImmortalGrant.AlreadyProcessed);
+        Assert.Equal(firstImmortalGrant.ImmortalId, retryImmortalGrant.ImmortalId);
+
         var immortals = await service.GetCharacterImmortalsAsync(characterId);
         Assert.NotNull(immortals);
-        Assert.NotEmpty(immortals!);
-        var immortal = immortals![0];
+        Assert.Contains(immortals!, x => x.Id == firstImmortalGrant.ImmortalId);
+        var immortal = immortals!.Single(x => x.Id == firstImmortalGrant.ImmortalId);
 
         var updatedImmortal = await service.SetImmortalProgressAsync(accountId, characterId,
             immortal.Id, 12, 3, 1234, "Integration test Immortal progression");
@@ -191,11 +202,11 @@ public sealed class WorldMapServiceIntegrationTests
         await using var audit = new NpgsqlCommand("""
             SELECT count(*) FROM admin_audit_log
              WHERE actor_account_id = @actor
-               AND action IN ('player.immortal_progress_changed','player.dragon_progress_changed','player.dragon_granted')
+               AND action IN ('player.immortal_granted','player.immortal_progress_changed','player.dragon_progress_changed','player.dragon_granted')
                AND target_type IN ('immortal','dragon');
             """, verify);
         audit.Parameters.AddWithValue("actor", accountId);
-        Assert.Equal(3, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+        Assert.Equal(4, Convert.ToInt32(await audit.ExecuteScalarAsync()));
 
         await using var grantLedger = new NpgsqlCommand("""
             SELECT count(*) FROM admin_dragon_grants
@@ -204,6 +215,14 @@ public sealed class WorldMapServiceIntegrationTests
         grantLedger.Parameters.AddWithValue("character_id", characterId);
         grantLedger.Parameters.AddWithValue("key", $"admin-dragon-grant:{accountId:N}:{characterId:N}:integration-admin-dragon-grant-001");
         Assert.Equal(1, Convert.ToInt32(await grantLedger.ExecuteScalarAsync()));
+
+        await using var immortalLedger = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_immortal_grants
+             WHERE character_id = @character_id AND idempotency_key = @key;
+            """, verify);
+        immortalLedger.Parameters.AddWithValue("character_id", characterId);
+        immortalLedger.Parameters.AddWithValue("key", $"admin-immortal-grant:{accountId:N}:{characterId:N}:integration-admin-immortal-grant-001");
+        Assert.Equal(1, Convert.ToInt32(await immortalLedger.ExecuteScalarAsync()));
     }
 
     [Fact]
