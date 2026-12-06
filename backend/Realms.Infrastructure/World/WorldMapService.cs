@@ -17,7 +17,8 @@ public sealed record WorldMapSnapshot(
     IReadOnlyList<WorldMapTile> Tiles, IReadOnlyList<WorldMapObject> Objects);
 public sealed record MarchJourneyState(
     Guid JourneyId, Guid MarchId, string Mission, string State,
-    Guid TargetObjectId, string TargetName, int DistanceHexes,
+    Guid TargetObjectId, string TargetName,
+    int OriginQ, int OriginR, int TargetQ, int TargetR, int DistanceHexes,
     DateTimeOffset StartedAt, DateTimeOffset ArrivesAt, DateTimeOffset? ReturnedAt);
 
 /// <summary>
@@ -121,7 +122,8 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
 
         await using (var prior = new NpgsqlCommand("""
             SELECT j.id, j.march_id, j.mission, j.state, j.target_object_id,
-                   o.display_name, j.distance_hexes, j.started_at, j.arrives_at, j.returned_at
+                   o.display_name, j.origin_q, j.origin_r, j.target_q, j.target_r,
+                   j.distance_hexes, j.started_at, j.arrives_at, j.returned_at
               FROM march_journeys j
               JOIN world_objects o ON o.id = j.target_object_id
               JOIN player_characters c ON c.id = j.character_id
@@ -289,7 +291,8 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
 
         await transaction.CommitAsync(cancellationToken);
         return new MarchJourneyState(journeyId, marchId, normalizedMission!, "outbound",
-            targetObjectId, targetName, distance, now, arrival, null);
+            targetObjectId, targetName, originQ, originR, targetQ, targetR,
+            distance, now, arrival, null);
     }
 
     public async Task<MarchJourneyState?> ProcessJourneyAsync(
@@ -389,7 +392,9 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
 
     private static MarchJourneyState ReadJourney(NpgsqlDataReader reader) =>
         new(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
-            reader.GetGuid(4), reader.GetString(5), reader.GetInt32(6),
-            reader.GetFieldValue<DateTimeOffset>(7), reader.GetFieldValue<DateTimeOffset>(8),
-            reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9));
+            reader.GetGuid(4), reader.GetString(5),
+            reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(9),
+            reader.GetInt32(10), reader.GetFieldValue<DateTimeOffset>(11),
+            reader.GetFieldValue<DateTimeOffset>(12),
+            reader.IsDBNull(13) ? null : reader.GetFieldValue<DateTimeOffset>(13));
 }
