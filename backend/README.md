@@ -105,3 +105,10 @@ This is the first combat-resolution slice. Migration 0012 stores immutable squad
 ## Battle casualty calculation (first slice)
 
 `BattleCasualtyCalculator` converts troop survivors from the trusted battle result into remaining troops, hospital wounded, and permanent losses. Its default wounded share is 70% of troop losses and is a provisional server-side tuning value. It deliberately excludes Immortals and Dragons. The calculator is covered by unit tests. Applying these calculated values atomically to troop inventory and March allocations is still pending; battle resolution currently persists the report only.
+
+
+## Battle casualties
+
+March-vs-March resolution now persists per-unit survivor results alongside the immutable battle report, then applies troop losses in a separate PostgreSQL transaction. By default, 70% of lost troops become wounded and 30% are permanently lost (provisional balance). Wounded troops are removed from healthy inventory and added to the Hospital wounded count; March allocations are reduced by all losses. A unique `battle_casualty_applications` marker makes each report side idempotent, and the marker plus inventory/allocation changes commit or roll back together. If casualty application fails after report creation, retrying the same idempotency key can safely finish the application.
+
+Migration 0013 adds the result snapshots and application ledger. This currently covers troop casualties for March-vs-March PvP only; Immortals and Dragons are not permanently lost, and PvE/world encounters, March travel/arrival, return journeys, and full atomic battle-report-plus-casualty persistence remain future work.
