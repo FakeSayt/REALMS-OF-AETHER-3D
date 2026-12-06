@@ -17,7 +17,7 @@ namespace RealmsOfAether.Client.World
             GUI.Label(new Rect(34f, 93f, 350f, 23f), "Right mouse: orbit   •   Middle mouse: pan", bodyStyle);
             GUI.Label(new Rect(34f, 119f, 350f, 23f), "Mouse wheel: zoom", bodyStyle);
             GUI.Label(new Rect(18f, Screen.height - 30f, 520f, 22f),
-                "Prototype scene — map data is not connected to the game server yet", noteStyle);
+                "Prototype scene — use the account panel below to log in and load server map data", noteStyle);
         }
 
         private void EnsureStyles()
