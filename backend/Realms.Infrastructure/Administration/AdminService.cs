@@ -21,6 +21,8 @@ public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName,
 public sealed record AdminAnalyticsSnapshot(long TotalAccounts, long ActiveAccounts, long ActiveCharacters, long OpenRealms, long ChatMessagesLast24Hours, long AdminActionsLast24Hours, DateTimeOffset GeneratedAt);
 
 public sealed record AdminTroopAllocation(Guid CharacterId, string TroopId, string AssignmentType, Guid AssignmentId, long Quantity);
+public sealed record AdminCharacterTroopSummary(string TroopId, string DisplayName, short Tier, long HealthyQuantity, long WoundedQuantity, long AllocatedQuantity, long AvailableQuantity);
+public sealed record AdminTroopAssignmentTarget(Guid Id, string AssignmentType, string DisplayName, bool IsAvailable, string Status);
 public sealed record AdminTroopAllocationChangeResult(Guid CharacterId, string TroopId, string AssignmentType, Guid AssignmentId, long Quantity, bool AlreadyProcessed);
 public sealed record AdminRewardBundleEntryInput(string RewardType, string? ResourceType, string? ItemId, string? TroopId, long Amount);
 public sealed record AdminRewardBundleEntry(string RewardType, string? ResourceType, string? ItemId, string? TroopId, long Amount);
@@ -758,6 +760,58 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
     }
 
 
+
+
+    public async Task<IReadOnlyList<AdminCharacterTroopSummary>> GetCharacterTroopInventoryAsync(
+        Guid characterId, CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT t.troop_id, d.display_name, d.tier, t.quantity, t.wounded,
+                   COALESCE(a.allocated, 0)::bigint,
+                   GREATEST(t.quantity - COALESCE(a.allocated, 0), 0)::bigint
+              FROM character_troops t
+              JOIN player_characters pc ON pc.id = t.character_id AND pc.deleted_at IS NULL
+              JOIN troop_definitions d ON d.id = t.troop_id
+              LEFT JOIN (
+                  SELECT character_id, troop_id, sum(quantity)::bigint AS allocated
+                    FROM troop_allocations WHERE character_id = @character
+                   GROUP BY character_id, troop_id
+              ) a ON a.character_id = t.character_id AND a.troop_id = t.troop_id
+             WHERE t.character_id = @character
+             ORDER BY d.troop_class, d.tier;
+            """, connection);
+        command.Parameters.AddWithValue("character", characterId);
+        var rows = new List<AdminCharacterTroopSummary>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(new AdminCharacterTroopSummary(reader.GetString(0), reader.GetString(1),
+                reader.GetInt16(2), reader.GetInt64(3), reader.GetInt64(4),
+                reader.GetInt64(5), reader.GetInt64(6)));
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<AdminTroopAssignmentTarget>> GetCharacterTroopAssignmentTargetsAsync(
+        Guid characterId, CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, 'march'::text, display_name,
+                   (is_unlocked AND status = 'idle') AS is_available, status
+              FROM character_marches WHERE character_id = @character
+            UNION ALL
+            SELECT id, 'garrison'::text, 'Garrison', TRUE, 'available'::text
+              FROM character_garrisons WHERE character_id = @character
+            ORDER BY 2, 3;
+            """, connection);
+        command.Parameters.AddWithValue("character", characterId);
+        var rows = new List<AdminTroopAssignmentTarget>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(new AdminTroopAssignmentTarget(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetBoolean(3), reader.GetString(4)));
+        return rows;
+    }
 
     public async Task<IReadOnlyList<AdminTroopAllocation>> GetCharacterTroopAllocationsAsync(
         Guid characterId, CancellationToken ct = default)
