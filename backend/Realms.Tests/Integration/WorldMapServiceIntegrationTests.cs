@@ -1,6 +1,7 @@
 using Npgsql;
 using Realms.Infrastructure.World;
 using Realms.Infrastructure.Military;
+using Realms.Infrastructure.Administration;
 using Xunit;
 
 namespace Realms.Tests.Integration;
@@ -11,6 +12,54 @@ namespace Realms.Tests.Integration;
 /// </summary>
 public sealed class WorldMapServiceIntegrationTests
 {
+
+    [Fact]
+    public async Task AdminResourceGrantIsAuditedAndIdempotent()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var before = await ReadResourceBalanceAsync(dataSource, characterId, "crystals");
+        var service = new AdminService(dataSource);
+        const string key = "integration-admin-grant-001";
+
+        var first = await service.GrantResourcesAsync(accountId, characterId, "crystals",
+            2500, key, "Integration test grant");
+        var retry = await service.GrantResourcesAsync(accountId, characterId, "crystals",
+            2500, key, "Integration test grant");
+
+        Assert.False(first.AlreadyProcessed);
+        Assert.True(retry.AlreadyProcessed);
+        Assert.Equal(before + 2500, first.NewBalance);
+        Assert.Equal(first.NewBalance, retry.NewBalance);
+        Assert.Equal(before + 2500, await ReadResourceBalanceAsync(dataSource, characterId, "crystals"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.GrantResourcesAsync(accountId, characterId, "crystals",
+                2501, key, "Integration test grant"));
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var ledger = new NpgsqlCommand("""
+            SELECT count(*) FROM resource_transactions
+             WHERE character_id = @character_id AND idempotency_key = @key;
+            """, connection);
+        ledger.Parameters.AddWithValue("character_id", characterId);
+        ledger.Parameters.AddWithValue("key", $"admin-grant:{accountId:N}:{characterId:N}:{key}");
+        Assert.Equal(1, Convert.ToInt32(await ledger.ExecuteScalarAsync()));
+
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND action = 'player.resources_granted'
+               AND target_id = @target;
+            """, connection);
+        audit.Parameters.AddWithValue("actor", accountId);
+        audit.Parameters.AddWithValue("target", characterId.ToString());
+        Assert.Equal(1, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     [Fact]
     public async Task ImmortalSkillUpgradeSpendsGoldOnceAndIsIdempotent()
     {
