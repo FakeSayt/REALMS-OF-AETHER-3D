@@ -15,9 +15,12 @@ Current migrations:
 7. 0007_economy_production_state.sql — persists offline production cursors and fractional resource accrual.
 8. 0008_character_starting_resources.sql — grants and records the initial resource pack for new and existing characters.
 9. 0009_academy_research.sql — four research branches, per-character levels, one parallel research queue, completion history, and starter technologies.
-10. 0010_backfill_character_research.sql — initializes research progress for characters that existed before migration 0009.\n11. 0011_hospital_healing.sql — hospital capacity rules, wounded troop recovery queue, and healing history.\n12. 0012_battle_reports.sql — immutable battle snapshots, outcomes, round logs, and character report indexes.\n13. 0013_battle_casualty_application.sql — per-side troop survivor snapshots and idempotent casualty application ledger.
+10. 0010_backfill_character_research.sql — initializes research progress for characters that existed before migration 0009.
+11. 0011_hospital_healing.sql — hospital capacity rules, wounded troop recovery queue, and healing history.
+12. 0012_battle_reports.sql — immutable battle snapshots, outcomes, round logs, and character report indexes.
+13. 0013_battle_casualty_application.sql — per-side troop survivor snapshots and idempotent casualty application ledger.
 
-These migrations have been committed but have not yet been executed against a PostgreSQL instance. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0013 have been exercised in the disposable PostgreSQL service used by GitHub Actions. They have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - The first troop seed contains T1–T3 for the four troop classes. T4–T10 remain data to be balanced and seeded.
