@@ -131,14 +131,19 @@ Research levels, prerequisites, costs, durations and effect values are server-ow
 ### 3.3 Troops, Immortals, dragons and equipment
 - Every new character starts with five common Immortals (Rowan, Darius, Mira, Sylvi, Orin) already placed in March I as 3 front + 2 back. This is implemented by migration 0018; initial stats are tuning defaults.
 - Four troop classes: Infantry, Cavalry, Archer, Magic.
-- Target troop tiers T1–T10. Current DB seed contains T1–T3 for each class only.
+- Target troop tiers T1–T10. Database seeds T1–T10 for each of the four classes (migration 0019); tier stats, costs and training curves remain provisional.
 - Proposed Barracks unlock milestones: T1 start; T2 level 5; T3 level 10; T4 level 15; T5 level 20; T6 level 25; T7 level 30; T8 level 35; T9 level 40; T10 level 45. Barracks level 50 may grant special training/capacity bonuses. This is proposed tuning, not final balance.
 - Troops assigned to Marches or garrison; allocations cannot exceed healthy inventory.
 - Hospital stores wounded troops; healing is a timed resource-cost queue.
 - Immortals: collection, leveling, ascension, equipment, skills, elemental affinities, rarity, shards/materials.
+- Current Immortal foundation: five starter units per character; six role skill paths with two skills per role (12 definitions), each skill level 0–10. Migration 0020 seeds definitions and initializes owned role skills.
+- Skill upgrades are server-authoritative, require the matching Immortal role and unlock level, spend Gold transactionally, and use idempotency keys plus an audit history. Current provisional cost is 250 × next skill level² Gold.
+- Battle participation grants each participating Immortal provisional 50 XP, plus 25 XP for the winning side. Migration 0022 and an append-only ledger prevent duplicate XP on retries.
+- Immortal XP is cumulative; provisional next-level threshold is 100 × current level² total XP, with automatic level-up to the cap of 100. All XP and threshold values require balance testing.
+- Attack, defense and health skill percentages currently modify the Immortal's server-calculated battle stats. Healing, execute, back-row targeting and team aura effects remain planned simulator work.
 - Dragons: collection, XP, levels, skills, elements, equipment/materials and March assignment.
 - Equipment: slots, rarity, crafting, enhancement, materials and set bonuses; catalogue/balance remain to be designed.
-- Mark all unapproved stats, characters, skill values and balance as proposals.
+- Mark all unapproved stats, characters, skill values, Gold costs, XP awards and progression curves as proposals.
 
 ### 3.4 Marches and world map
 - Persistent world per realm using axial hex coordinates.
@@ -333,9 +338,9 @@ Not done:
 ### Priority 3 — finish military
 1. Seed/balance T4–T10 for all four troop classes.
 2. Define all five March unlock requirements/capacity.
-3. Implement Immortal catalogue, ownership, shards, rarity, leveling, skills, equipment and progression.
+3. Expand Immortal catalogue, ownership, shards, rarity, equipment and remaining skill effects; the initial starter roster, role skills, Gold upgrades, battle XP and core stat bonuses now exist in source.
 4. Implement dragon catalogue, elements, skills, XP, leveling and assignment.
-5. Implement battle skills, cooldowns, elemental interactions, targeting, buffs/debuffs and troop counters.
+5. Complete battle skills, cooldowns, elemental interactions, targeting, healing, execute effects, back-row bonuses, team buffs/debuffs and troop counters.
 6. Build deterministic battle replay event format for Unity.
 7. Add PvP eligibility, cooldowns, shields, anti-farming and loot caps.
 8. Implement garrison defense and reinforcement Marches.
