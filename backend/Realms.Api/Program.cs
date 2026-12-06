@@ -7,6 +7,7 @@ using Realms.Infrastructure.Characters;
 using Realms.Infrastructure.Economy;
 using Realms.Infrastructure.Research;
 using Realms.Infrastructure.Military;
+using Realms.Infrastructure.World;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -363,6 +364,76 @@ hospitalRoutes.MapPost("/heal", async (
     }
 });
 
+var worldRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/world").WithTags("World Map and Marches");
+
+worldRoutes.MapGet("/", async (
+    Guid characterId, HttpContext context, WorldMapService world,
+    int? radius, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        var map = await world.GetMapAsync(account.AccountId, characterId, radius ?? 12, cancellationToken);
+        return map is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(map);
+    }
+    catch (WorldMapRequestException exception)
+    {
+        return Results.BadRequest(new { error = exception.Code, message = exception.Message });
+    }
+});
+
+worldRoutes.MapPost("/marches/{marchId:guid}/dispatch", async (
+    Guid characterId, Guid marchId, DispatchMarchRequest request,
+    HttpContext context, WorldMapService world, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        var journey = await world.DispatchAsync(account.AccountId, characterId, marchId,
+            request.TargetObjectId, request.Mission, request.IdempotencyKey, cancellationToken);
+        return Results.Ok(journey);
+    }
+    catch (WorldMapRequestException exception)
+    {
+        var status = exception.Code == "character_not_found" || exception.Code == "march_not_found"
+            || exception.Code == "target_not_found" ? StatusCodes.Status404NotFound
+            : exception.Code is "march_busy" or "different_realm" or "incomplete_formation" or "invalid_target"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
+worldRoutes.MapGet("/marches/{marchId:guid}", async (
+    Guid characterId, Guid marchId, HttpContext context,
+    WorldMapService world, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var journey = await world.ProcessJourneyAsync(account.AccountId, characterId, marchId, cancellationToken);
+    return journey is null ? Results.NotFound(new { error = "journey_not_found" }) : Results.Ok(journey);
+});
+
+worldRoutes.MapPost("/marches/{marchId:guid}/return", async (
+    Guid characterId, Guid marchId, HttpContext context,
+    WorldMapService world, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        return Results.Ok(await world.ReturnAsync(account.AccountId, characterId, marchId, cancellationToken));
+    }
+    catch (WorldMapRequestException exception)
+    {
+        var status = exception.Code == "journey_not_found" ? StatusCodes.Status404NotFound
+            : exception.Code is "not_at_target" or "journey_state_changed"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 var battleRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/battles").WithTags("Battle Reports");
 
 battleRoutes.MapPost("/resolve", async (
@@ -426,3 +497,5 @@ internal sealed record AuthResponse(
 
 internal sealed record StartHealingRequest(string TroopId, long Quantity, string IdempotencyKey);
 internal sealed record ResolveMarchBattleRequest(Guid AttackerMarchId, Guid DefenderCharacterId, Guid DefenderMarchId, string IdempotencyKey);
+
+public sealed record DispatchMarchRequest(Guid TargetObjectId, string Mission, string IdempotencyKey);
