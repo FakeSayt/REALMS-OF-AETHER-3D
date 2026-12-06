@@ -78,3 +78,12 @@ PostgreSQL persistence and email/password authentication are now wired into the 
 ## Troop allocations
 
 `PUT /api/v1/characters/{characterId}/training/allocations` replaces the quantity of one troop type assigned to a March or the garrison. Send `troopId`, `assignmentType` (`march` or `garrison`), `assignmentId`, and `quantity`. A quantity of `0` removes that allocation. The API locks the character and troop inventory in one transaction, checks the unassigned healthy troop count, and prevents double assignment across Marches and garrison. The database trigger additionally verifies that the target March is unlocked and belongs to the same character.
+
+
+## Hospital and healing
+
+- `GET /api/v1/characters/{characterId}/hospital` returns Hospital level, current healing capacity, troop health/wounded counts, and the active healing queue.
+- `POST /api/v1/characters/{characterId}/hospital/heal` accepts `troopId`, `quantity`, and `idempotencyKey`.
+- Healing requires an active Hospital building (level 1+), enough wounded troops, available batch capacity, and sufficient Food/Gold. Completion returns healed troops to the healthy inventory.
+- The server charges resources and records the resource ledger, starts the queue, and completes due healing in database transactions. A character can have one active healing queue.
+- Initial balance values are configurable in `hospital_rules` (migration 0011); current values are provisional tuning defaults, not final game balance.
