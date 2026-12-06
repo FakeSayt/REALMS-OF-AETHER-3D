@@ -87,7 +87,7 @@ public sealed class BattleReportService(NpgsqlDataSource dataSource)
                  @attacker_snapshot::jsonb, @defender_snapshot::jsonb,
                  @round_log::jsonb, @attacker_unit_results::jsonb, @defender_unit_results::jsonb, @idempotency_key)
             ON CONFLICT (attacker_character_id, idempotency_key)
-            DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
+            DO NOTHING
             RETURNING id;
             """, connection, transaction);
         command.Parameters.AddWithValue("realm_id", realmId);
@@ -108,8 +108,37 @@ public sealed class BattleReportService(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("attacker_unit_results", JsonSerializer.Serialize(result.Attacker, JsonOptions));
         command.Parameters.AddWithValue("defender_unit_results", JsonSerializer.Serialize(result.Defender, JsonOptions));
         command.Parameters.AddWithValue("idempotency_key", idempotencyKey.Trim());
-        var reportId = (Guid)(await command.ExecuteScalarAsync(cancellationToken)
-            ?? throw new InvalidOperationException("Battle report could not be persisted."));
+        var insertedId = await command.ExecuteScalarAsync(cancellationToken);
+        Guid reportId;
+        if (insertedId is Guid newReportId)
+        {
+            reportId = newReportId;
+        }
+        else
+        {
+            await using var existing = new NpgsqlCommand("""
+                SELECT id, battle_type, attacker_march_id, defender_character_id,
+                       defender_march_id, target_type, target_id
+                  FROM battle_reports
+                 WHERE attacker_character_id = @attacker_character_id
+                   AND idempotency_key = @idempotency_key
+                 FOR UPDATE;
+                """, connection, transaction);
+            existing.Parameters.AddWithValue("attacker_character_id", attackerCharacterId);
+            existing.Parameters.AddWithValue("idempotency_key", idempotencyKey.Trim());
+            await using var reader = await existing.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+                throw new InvalidOperationException("Conflicting battle report could not be loaded.");
+            var matches = reader.GetString(1) == normalizedType
+                && (reader.IsDBNull(2) ? null : reader.GetGuid(2)) == attackerMarchId
+                && (reader.IsDBNull(3) ? null : reader.GetGuid(3)) == defenderCharacterId
+                && (reader.IsDBNull(4) ? null : reader.GetGuid(4)) == defenderMarchId
+                && (reader.IsDBNull(5) ? null : reader.GetString(5)) == targetType
+                && (reader.IsDBNull(6) ? null : reader.GetString(6)) == targetId;
+            if (!matches)
+                throw new InvalidOperationException("Battle idempotency key was already used for a different battle command.");
+            reportId = reader.GetGuid(0);
+        }
 
         await transaction.CommitAsync(cancellationToken);
         return reportId;
