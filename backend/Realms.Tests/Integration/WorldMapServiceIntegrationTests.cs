@@ -229,7 +229,9 @@ public sealed class WorldMapServiceIntegrationTests
             """, auditConnection);
         audit.Parameters.AddWithValue("actor", moderatorId);
         audit.Parameters.AddWithValue("target", targetId.ToString());
-        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+        await using var auditReader = await audit.ExecuteReaderAsync();
+        Assert.True(await auditReader.ReadAsync());
+        Assert.Equal(2L, auditReader.GetInt64(0));
     }
 
     [Fact]
