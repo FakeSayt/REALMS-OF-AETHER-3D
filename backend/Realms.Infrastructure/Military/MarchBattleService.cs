@@ -166,7 +166,6 @@ public sealed class MarchBattleService(
             """, connection, transaction);
         command.Parameters.AddWithValue("character_id", characterId);
         command.Parameters.AddWithValue("key", idempotencyKey);
-        command.Parameters.AddWithValue("target_id", monsterObjectId.ToString());
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken)) return null;
         if (reader.IsDBNull(2) || reader.GetString(2) != "monster"
