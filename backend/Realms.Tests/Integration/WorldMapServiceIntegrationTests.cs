@@ -373,6 +373,14 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.Equal(1, await CountBattleReportsAsync(dataSource, attackerCharacter, key));
         Assert.Equal(1, await CountCasualtyApplicationsAsync(dataSource, results[0], attackerCharacter));
         Assert.Equal(1, await CountCasualtyApplicationsAsync(dataSource, results[0], defenderCharacter));
+
+        var winner = await ReadBattleWinnerAsync(dataSource, results[0]);
+        Assert.Equal(5, await CountImmortalExperienceAwardsAsync(dataSource, results[0], attackerCharacter));
+        Assert.Equal(5, await CountImmortalExperienceAwardsAsync(dataSource, results[0], defenderCharacter));
+        Assert.Equal(winner == "attacker" ? 375 : 250,
+            await SumImmortalExperienceAwardsAsync(dataSource, results[0], attackerCharacter));
+        Assert.Equal(winner == "defender" ? 375 : 250,
+            await SumImmortalExperienceAwardsAsync(dataSource, results[0], defenderCharacter));
     }
 
     [Fact]
