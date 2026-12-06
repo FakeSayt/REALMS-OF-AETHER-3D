@@ -498,8 +498,8 @@ public sealed class MarchBattleService(
             {
                 var level = reader.GetInt16(6);
                 var levelScale = 1d + (level - 1) * 0.05d;
-                // Stat and back-row damage bonuses are applied server-side. Healing,
-                // execute and team-aura effects remain future simulator work.
+                // Personal stats, execute/back-row damage and allied stat auras are
+                // resolved from unlocked skills and applied server-side.
                 var attackScale = levelScale * (1d + (double)reader.GetDecimal(7) + (double)reader.GetDecimal(12));
                 var defenseScale = levelScale * (1d + (double)reader.GetDecimal(8) + (double)reader.GetDecimal(13));
                 var healthScale = levelScale * (1d + (double)reader.GetDecimal(9) + (double)reader.GetDecimal(14));
