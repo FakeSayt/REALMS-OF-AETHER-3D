@@ -16,6 +16,8 @@ Last updated: 2026-12-06
 - [x] Add Unity 6 project skeleton, camera controller, HUD, and castle scene generator
 - [x] Add Npgsql infrastructure project and email/password account authentication endpoints
 - [x] Add local PostgreSQL Docker Compose configuration
+- [x] Add account logout/session revocation, login rate limiting, and database readiness probe
+- [x] Add backend GitHub Actions build/test workflow
 - [ ] Run .NET restore/build/test in a real development environment
 - [ ] Execute migrations against a disposable PostgreSQL database
 - [ ] Open the Unity project and generate/save the prototype scene
@@ -61,6 +63,9 @@ Committed to the repository:
 - ASP.NET Core root and health endpoints
 - PostgreSQL Npgsql data source registration
 - Email/password registration and login endpoints
+- Logout endpoint with per-session revocation
+- Per-IP rate limiting on authentication endpoints
+- Database readiness probe separate from process liveness
 - ASP.NET Core Identity password hashing
 - Random bearer sessions with only SHA-256 token hashes stored in PostgreSQL
 - Authenticated account identity endpoint
@@ -77,7 +82,8 @@ Not yet verified:
 - SQL migrations have been committed but not executed against PostgreSQL.
 - The Unity scene generator has not been run in the Unity editor; generated scene/material assets are not yet committed.
 - No live database, authenticated game session, website, or deployed server exists yet.
-- Google/Steam login, email verification, password reset, rate limiting, and session revocation endpoints are not implemented.
+- Google/Steam login, email verification, and password reset are not implemented.
+- GitHub Actions CI has been added but has not yet reported a successful run.
 - Troop allocation aggregate limits are not yet enforced in an application service.
 - March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
 
