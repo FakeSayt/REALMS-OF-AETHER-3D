@@ -64,11 +64,11 @@ dotnet test backend/REALMS-OF-AETHER.sln --no-build
 dotnet run --project backend/Realms.Api/Realms.Api.csproj
 ```
 
-The API exposes `/health`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, and `GET /api/v1/account/me`.
+The API exposes `/health` (process liveness), `/health/ready` (PostgreSQL readiness), `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and `GET /api/v1/account/me`.
 
 Register/login requests use JSON with `email` and `password`. Passwords must be 12–256 characters. Successful responses return a 14-day bearer access token. Send it as `Authorization: Bearer <token>` to access the account endpoint.
 
-The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of each random session token. The raw token is returned only once to the client. Sessions expire after 14 days; revocation endpoints and email verification are not implemented yet.
+The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of each random session token. The raw token is returned only once to the client. Sessions expire after 14 days and can be revoked through logout. Registration and login are rate-limited to 10 requests per minute per source IP. Email verification and password reset are not implemented yet.
 
 ## Current scope and limitations
 
