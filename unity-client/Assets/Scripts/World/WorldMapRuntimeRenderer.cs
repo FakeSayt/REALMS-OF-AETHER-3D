@@ -6,6 +6,7 @@ namespace RealmsOfAether.Client.World
     public sealed class WorldMapRuntimeRenderer : MonoBehaviour
     {
         [SerializeField] private WorldMapApiClient apiClient;
+        [SerializeField] private Transform previewRoot;
         [SerializeField] private Transform contentRoot;
         [SerializeField] private bool loadOnStart;
         [SerializeField, Range(1f, 4f)] private float tileSize = HexWorldLayout.DefaultTileSize;
@@ -48,6 +49,11 @@ namespace RealmsOfAether.Client.World
         public void Render(WorldMapResponseDto map)
         {
             if (map == null || contentRoot == null) return;
+
+            // Replace the local greybox preview with authoritative server map data.
+            if (previewRoot != null && previewRoot.gameObject.activeSelf)
+                previewRoot.gameObject.SetActive(false);
+
             for (var i = contentRoot.childCount - 1; i >= 0; i--)
                 Destroy(contentRoot.GetChild(i).gameObject);
 
