@@ -57,4 +57,6 @@ jobs:
       - name: Build
         run: dotnet build backend/REALMS-OF-AETHER.sln --no-restore --configuration Release
       - name: Test
+        env:
+          REALMS_TEST_DATABASE: Host=localhost;Port=5432;Database=realms_ci;Username=realms_ci;Password=realms_ci
         run: dotnet test backend/REALMS-OF-AETHER.sln --no-build --configuration Release
