@@ -133,6 +133,8 @@ Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
 Always check for a newer run.
 
 ### Administration and chat additions
+- Latest admin/chat CI: run 47662223376, commit 540495fba00db67529ea171c761259d70318a1e6, completed successfully. PostgreSQL migrations, Release build and test steps all passed after adding the audited owner-bootstrap grant. Unity remains uncompiled/unverified.
+
 - Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
 
 - Migration 0023: `database/migrations/0023_admin_rbac_and_chat.sql` adds RBAC role assignments, admin audit log and realm chat messages.
