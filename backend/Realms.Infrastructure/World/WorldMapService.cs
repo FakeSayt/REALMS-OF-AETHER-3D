@@ -15,6 +15,7 @@ public sealed record WorldMapObject(
 public sealed record WorldMapSnapshot(
     Guid CharacterId, int CenterQ, int CenterR,
     IReadOnlyList<WorldMapTile> Tiles, IReadOnlyList<WorldMapObject> Objects);
+public sealed record MarchOverview(Guid Id, int MarchNumber, string DisplayName, bool IsUnlocked, string Status);
 public sealed record GatherResult(Guid JourneyId, Guid WorldObjectId, string ResourceType, long Amount, long RemainingAmount);
 public sealed record MarchJourneyState(
     Guid JourneyId, Guid MarchId, string Mission, string State,
@@ -28,6 +29,29 @@ public sealed record MarchJourneyState(
 /// </summary>
 public sealed class WorldMapService(NpgsqlDataSource dataSource)
 {
+    public async Task<IReadOnlyList<MarchOverview>?> GetMarchesAsync(
+        Guid accountId, Guid characterId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var marches = new List<MarchOverview>();
+        await using var command = new NpgsqlCommand("""
+            SELECT m.id, m.march_number, m.display_name, m.is_unlocked, m.status
+              FROM character_marches m
+              JOIN player_characters c ON c.id = m.character_id
+             WHERE m.character_id = @character_id
+               AND c.account_id = @account_id AND c.deleted_at IS NULL
+             ORDER BY m.march_number;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("account_id", accountId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            marches.Add(new MarchOverview(reader.GetGuid(0), reader.GetInt16(1),
+                reader.GetString(2), reader.GetBoolean(3), reader.GetString(4)));
+        return marches.Count == 0 ? null : marches;
+    }
+
     public async Task<WorldMapSnapshot?> GetMapAsync(
         Guid accountId, Guid characterId, int radius = 12,
         CancellationToken cancellationToken = default)
