@@ -75,7 +75,7 @@ app.Use(async (context, next) =>
             if (!isPrivileged)
             {
                 context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                context.Response.Headers.RetryAfter = "60";
+                context.Response.Headers["Retry-After"] = "60";
                 await context.Response.WriteAsJsonAsync(new
                 {
                     error = "maintenance_mode",
