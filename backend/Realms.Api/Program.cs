@@ -414,4 +414,5 @@ internal sealed record AuthResponse(
     string AccessToken,
     DateTimeOffset ExpiresAt);
 
-internal sealed record StartHealingRequest(string TroopId, long Quantity, string IdempotencyKey);\ninternal sealed record ResolveMarchBattleRequest(Guid AttackerMarchId, Guid DefenderCharacterId, Guid DefenderMarchId, string IdempotencyKey);
+internal sealed record StartHealingRequest(string TroopId, long Quantity, string IdempotencyKey);
+internal sealed record ResolveMarchBattleRequest(Guid AttackerMarchId, Guid DefenderCharacterId, Guid DefenderMarchId, string IdempotencyKey);
