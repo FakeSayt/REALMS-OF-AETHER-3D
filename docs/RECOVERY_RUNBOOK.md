@@ -102,7 +102,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Editor builders: unity-client/Assets/Editor/
 - Castle scripts: unity-client/Assets/Scripts/Castle/
 - World scripts: unity-client/Assets/Scripts/World/
-- Account/session scripts: unity-client/Assets/Scripts/Account/
+- Account/session scripts: unity-client/Assets/Scripts/Account/ (AccountApiClient, GameSession, AccountPrototypeHud)
 Unity scripts are committed, including AccountApiClient, in-memory GameSession and authenticated world-map client configuration. Editor import, scene generation, API runtime connection and Windows build have not been verified.
 
 ### CI and local development
