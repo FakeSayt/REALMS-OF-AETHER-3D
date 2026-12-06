@@ -779,6 +779,86 @@ adminRoutes.MapGet("/troops", async (HttpContext context, AdminService admins, C
     return Results.Ok(await admins.GetTroopCatalogAsync(ct));
 });
 
+
+adminRoutes.MapGet("/characters/{characterId:guid}/troop-allocations", async (Guid characterId,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetCharacterTroopAllocationsAsync(characterId, ct));
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/troop-allocations", async (Guid characterId,
+    AdminSetTroopAllocationRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SetTroopAllocationAsync(actor.AccountId, characterId,
+            request.TroopId, request.AssignmentType, request.AssignmentId, request.Quantity,
+            request.IdempotencyKey, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex) { return Results.NotFound(new { error = "troop_allocation_target_not_found", message = ex.Message }); }
+    catch (InvalidOperationException ex) { return Results.Conflict(new { error = "troop_allocation_rejected", message = ex.Message }); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = "invalid_troop_allocation", message = ex.Message }); }
+});
+
+adminRoutes.MapGet("/reward-bundles", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetRewardBundlesAsync(ct));
+});
+
+adminRoutes.MapPost("/reward-bundles", async (AdminCreateRewardBundleRequest request,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Created("/api/v1/admin/reward-bundles",
+            await admins.CreateRewardBundleAsync(actor.AccountId, request.Slug, request.DisplayName,
+                request.Description, request.Entries, request.Reason, ct));
+    }
+    catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+    { return Results.Conflict(new { error = "reward_bundle_slug_exists" }); }
+    catch (ArgumentException ex)
+    { return Results.BadRequest(new { error = "invalid_reward_bundle", message = ex.Message }); }
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/reward-bundles/{bundleId:guid}/grant",
+    async (Guid characterId, Guid bundleId, AdminGrantRewardBundleRequest request,
+        HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.GrantRewardBundleAsync(actor.AccountId, characterId, bundleId,
+            request.IdempotencyKey, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex) { return Results.NotFound(new { error = "reward_target_not_found", message = ex.Message }); }
+    catch (InvalidOperationException ex) { return Results.Conflict(new { error = "reward_bundle_grant_rejected", message = ex.Message }); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = "invalid_reward_bundle_grant", message = ex.Message }); }
+});
+
 adminRoutes.MapPost("/characters/{characterId:guid}/troops/grant", async (Guid characterId,
     AdminGrantTroopsRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
