@@ -168,18 +168,15 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.Equal((short)3, updatedImmortal.Stars);
         Assert.Equal(1234L, updatedImmortal.Experience);
 
-        Guid dragonId;
-        await using (var connection = await dataSource.OpenConnectionAsync())
-        await using (var insert = new NpgsqlCommand("""
-            INSERT INTO character_dragons(character_id, dragon_definition_id, level, stars, experience)
-            VALUES (@character_id, 'ignar', 1, 1, 0)
-            RETURNING id;
-            """, connection))
-        {
-            insert.Parameters.AddWithValue("character_id", characterId);
-            dragonId = (Guid)(await insert.ExecuteScalarAsync()
-                ?? throw new InvalidOperationException("Dragon insert returned no ID."));
-        }
+        const string dragonGrantKey = "integration-admin-dragon-grant-001";
+        var firstGrant = await service.GrantDragonAsync(accountId, characterId, "ignar",
+            dragonGrantKey, "Integration test Dragon grant");
+        var retryGrant = await service.GrantDragonAsync(accountId, characterId, "ignar",
+            dragonGrantKey, "Integration test Dragon grant");
+        Assert.False(firstGrant.AlreadyProcessed);
+        Assert.True(retryGrant.AlreadyProcessed);
+        Assert.Equal(firstGrant.DragonId, retryGrant.DragonId);
+        Guid dragonId = firstGrant.DragonId;
 
         var dragons = await service.GetCharacterDragonsAsync(characterId);
         Assert.NotNull(dragons);
@@ -194,11 +191,11 @@ public sealed class WorldMapServiceIntegrationTests
         await using var audit = new NpgsqlCommand("""
             SELECT count(*) FROM admin_audit_log
              WHERE actor_account_id = @actor
-               AND action IN ('player.immortal_progress_changed','player.dragon_progress_changed')
+               AND action IN ('player.immortal_progress_changed','player.dragon_progress_changed','player.dragon_granted')
                AND target_type IN ('immortal','dragon');
             """, verify);
         audit.Parameters.AddWithValue("actor", accountId);
-        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+        Assert.Equal(3, Convert.ToInt32(await audit.ExecuteScalarAsync()));
     }
 
     [Fact]
