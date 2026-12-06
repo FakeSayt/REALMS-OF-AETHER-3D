@@ -48,6 +48,28 @@ After a successful build, leave the API running, launch the executable, and use 
 
 After testing, close the game, stop the API with Ctrl+C, then run `.\scripts\Stop-Local-Playtest.ps1` to stop PostgreSQL while preserving your local test data.
 
+## Admin panel and test owner account
+
+The admin panel is served by the API at `http://localhost:5000/admin/` after the API starts. The initial prototype supports login, role display and viewing the audit log.
+
+To create a local test owner account, set bootstrap variables before running the API. Choose a password of at least 16 characters; do not commit it or share it in screenshots/logs.
+
+PowerShell example:
+
+```powershell
+$env:ADMIN_BOOTSTRAP_EMAIL = "owner@realms.local"
+$env:ADMIN_BOOTSTRAP_PASSWORD = Read-Host "Choose a unique local test password (16+ characters)"
+.\scripts\Start-Local-Playtest.ps1
+```
+
+The startup bootstrap creates the account if the email does not exist, hashes the password using ASP.NET Identity's password hasher, and grants the `owner` role. If that email already exists, its password is not reset; use the existing password or select another unused local email. Ensure migration `0023_admin_rbac_and_chat.sql` has been applied (the bundled fresh Docker volume applies it automatically).
+
+The current test owner is local-development only. No account has been created on a production server, because no production database is connected.
+
+## In-game chat prototype
+
+After logging in and selecting a character, the Unity development HUD loads the realm world chat. You can send a normal message, use `/help`, or, with owner/administrator/event_manager role, send `/announce Your message`. Chat is stored server-side and API requests are rate-limited. Alliance chat and real-time push delivery are not implemented yet.
+
 ## 1. Prepare PostgreSQL
 
 Create a local database and user, then set the backend connection string in the environment variable `REALMS_DATABASE`.
