@@ -8,8 +8,8 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0021 committed.
-- CI: run 47656731088, commit 57ba842470277a81227a7fbfc3661b533ffd6d49, completed successfully: migrations 0001–0021, Release build and the then-current backend tests passed on disposable PostgreSQL 17. A newer run 47656795445 includes the Immortal skill-upgrade integration test and is pending; do not treat that added test as verified until it completes.
+- Database migrations: 0001–0022 committed.
+- CI: run 47657156737, commit 193f3b2d49887dc8c8d96f2a1fd70c20d3dd1a18, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded and all 45 tests passed, including Immortal skill upgrade exact-once spending, skill effects in battle snapshots and concurrent PvE XP award retries.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -71,8 +71,9 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Unity `ImmortalApiClient` can request and deserialize the roster for future UI integration.
 - Migration 0021 adds immutable skill-upgrade history and unique command idempotency.
 - `ImmortalSkillUpgradeService` and authenticated `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade` implement server-side role/level checks, a provisional Gold cost, transactional wallet/ledger updates, and exact-once retry behavior.
-- A PostgreSQL integration test now checks one Gold debit and one skill-level increment on retry; CI run 47656795445 is pending.
-- Immortal battle XP, applying skill modifiers to combat, and a finished roster UI remain future work.
+- Migration 0022 adds an exact-once battle XP ledger. `ImmortalExperienceService` awards server-defined participation XP from immutable battle snapshots to every participating Immortal; PvP/PvE retries can safely recover missing awards. Current provisional award is 50 XP for participation plus 25 XP for the winning side.
+- `MarchBattleService` applies unlocked `attack_pct`, `defense_pct` and `health_pct` skill bonuses to Immortal stats before simulation. Healing, execute, back-row and team aura effects are not wired yet.
+- PostgreSQL tests verify skill upgrade spends Gold once, attack skill changes the battle snapshot, and concurrent PvE retries award XP to five Immortals exactly once. Run 47657156737 passed all 45 tests.
 
 ### World map and Marches
 - Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims. Migration 0018 grants five common starter Immortals and fills the first March formation.
@@ -109,7 +110,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Database migrations
 
-0001–0021 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+0001–0022 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
 ## Not implemented / planned
 
@@ -117,7 +118,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Background workers for March arrivals/returns, queue completions, offline settlement, respawns and notifications.
 - Resource-node regeneration and monster respawn.
 - Boss phases, dungeons, campaign, co-op raids.
-- Immortal battle XP, skill effects in combat, full Immortal/Dragon collection, equipment and progression.
+- Full Immortal/Dragon collection, equipment, level-up thresholds/rewards and remaining advanced skill effects (healing, execute, back-row and team auras).
 - T4–T10 troops, final balance and full battle skill system/replay.
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
@@ -130,7 +131,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 1. **Priority 0: correctness and integration.** Initial PostgreSQL integration tests cover March dispatch/arrival/gather/retry/return, ownership and PvE monster report/casualty/reward idempotency. Continue with concurrent duplicate claims, battle failure injection/atomicity, account/character ownership and deleted-character checks.
 2. **Priority 1: Unity vertical slice.** Open project in Unity 6, resolve import/compile issues, generate scenes, connect login/account/character/castle/world APIs, display March movement, gather, return and one PvE battle; run a Windows development build.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
-4. **Priority 3: military.** Immortal battle XP and combat skill effects, then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
+4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing, execute, back-row and team auras), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
 5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
 6. **Priority 5: social/endgame.** Alliances, territory, provinces, capital sieges, wars and seasons.
 7. **Priority 6: websites.** Player portal, manual shop, admin panel, RBAC, audit and analytics.
