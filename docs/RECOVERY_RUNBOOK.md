@@ -132,6 +132,15 @@ Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
 Always check for a newer run.
 
+### Administration and chat additions
+- Migration 0023: `database/migrations/0023_admin_rbac_and_chat.sql` adds RBAC role assignments, admin audit log and realm chat messages.
+- Admin services: `backend/Realms.Infrastructure/Administration/`; chat service: `backend/Realms.Infrastructure/Chat/ChatService.cs`.
+- API admin endpoints: `GET /api/v1/admin/me`, `GET /api/v1/admin/audit`.
+- API chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`.
+- Admin UI: `http://localhost:5000/admin/` when API static hosting is enabled.
+- Bootstrap a local owner by setting `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` (16+ chars) before API startup. No default credentials exist. The email is created if absent; an existing account's password is not overwritten.
+- Commands currently supported: `/help`, `/announce <message>`. Announce is restricted to owner/administrator/event_manager and writes an audit entry.
+- World chat is implemented; alliance/private channels and real-time transport are not.
 ## 6. Local recovery commands
 
 Requirements: Git, Unity Hub + Unity 6, .NET 10 SDK, Docker Desktop/Engine with Compose, PostgreSQL client (psql).
