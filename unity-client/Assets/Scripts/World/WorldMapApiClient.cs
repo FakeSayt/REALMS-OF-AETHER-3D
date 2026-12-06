@@ -41,6 +41,12 @@ namespace RealmsOfAether.Client.World
     }
 
     [Serializable]
+    internal sealed class MarchOverviewArrayEnvelope
+    {
+        public MarchOverviewDto[] items;
+    }
+
+    [Serializable]
     public sealed class WorldMapResponseDto
     {
         public string characterId;
@@ -166,7 +172,7 @@ namespace RealmsOfAether.Client.World
             StartCoroutine(Send("GET", path, null,
                 response =>
                 {
-                    var wrapped = JsonUtility.FromJson<JsonArrayEnvelope<MarchOverviewDto>>("{\"items\":" + response + "}");
+                    var wrapped = JsonUtility.FromJson<MarchOverviewArrayEnvelope>("{\"items\":" + response + "}");
                     MarchesLoaded?.Invoke(wrapped != null && wrapped.items != null
                         ? wrapped.items : new MarchOverviewDto[0]);
                 }));
