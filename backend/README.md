@@ -154,3 +154,13 @@ The CI test project references the Infrastructure layer and receives `REALMS_TES
 - Reject a command from a different account and reject an idempotency key reused for another target.
 
 Latest verified run: [GitHub Actions 47649965422](https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47649965422), 40 tests passed. This tests the disposable CI database only, not a production database.
+
+
+### PostgreSQL PvE battle integration test
+
+A second end-to-end integration path creates a real character, dispatches its starter March to a seeded monster, advances arrival in the test database, then calls `MarchBattleService.ResolveMonsterAsync`. It verifies:
+- An immutable battle report is persisted and can be retried with the same report ID.
+- The per-character casualty application marker exists exactly once.
+- If the attacker wins, the monster reward claim and three configured resource-ledger rewards are applied exactly once; a defender victory grants no reward.
+
+Latest verified CI: [run 47650225485](https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47650225485), 41 tests passed including four PostgreSQL integration tests. CI uses disposable PostgreSQL only.
