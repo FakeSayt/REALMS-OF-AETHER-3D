@@ -45,9 +45,9 @@ public sealed record BattleSquad(
         }
         foreach (var troop in Troops) troop.Validate();
         Dragon?.Validate();
-        var ids = Immortals.Concat(Troops).Concat(Dragon is null ? [] : [Dragon])
-            .Select(x => x.Id).ToArray();
-        if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+        var ids = Immortals.Concat(Troops).Select(x => x.Id).ToList();
+        if (Dragon is not null) ids.Add(Dragon.Id);
+        if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Count)
             throw new ArgumentException("Battle unit ids must be unique within a squad.");
     }
 }
