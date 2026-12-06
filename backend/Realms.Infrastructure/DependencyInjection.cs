@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Realms.Infrastructure.Authentication;
 using Realms.Infrastructure.Characters;
+using Realms.Infrastructure.Economy;
 
 namespace Realms.Infrastructure;
 
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.AddSingleton<PasswordHasher<PasswordSubject>>();
         services.AddScoped<AccountAuthenticationService>();
         services.AddScoped<CharacterService>();
+        services.AddScoped<CastleEconomyService>();
         return services;
     }
 }
