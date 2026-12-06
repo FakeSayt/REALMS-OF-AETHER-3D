@@ -124,7 +124,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
 - Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, plus owner-only audited role management. Grants and progression changes require owner/administrator; player search supports owner/administrator/support.
 - Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
-- Latest backend CI run: 47668548998, commit d040f516af1036c7c4243d836ae9345252d69c22, success: migrations 0001–0028, schema smoke checks, .NET Release build and all 57 tests. This does not compile Unity or verify the web UI in a real browser.
+- Latest backend CI run: 47668892671, commit 681a54a425e616d68e1b67f4b28e69bd02d22727, success: migrations 0001–0028, schema smoke checks, .NET Release build and all 58 tests. This does not compile Unity or verify the web UI in a real browser.
 
 
 ### Admin inventory and progression tools
