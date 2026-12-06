@@ -122,7 +122,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - API-hosted development console: `/admin/`; source page: `admin-web/index.html`.
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
-- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, plus owner-only audited role management. Grants and progression changes require owner/administrator; player search supports owner/administrator/support.
+- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, owner-only audited role management, and manual realm creation/status management. Grants and progression changes require owner/administrator; player search supports owner/administrator/support.
 - Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
 - Latest backend CI run: 47668892671, commit 681a54a425e616d68e1b67f4b28e69bd02d22727, success: migrations 0001–0028, schema smoke checks, .NET Release build and all 58 tests. This does not compile Unity or verify the web UI in a real browser.
 
@@ -131,7 +131,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Migrations 0024 and 0025 add item definitions/inventory/ledger and troop grant ledger.
 - AdminService supports owner/admin resource grants, item catalog/custom item definitions/item grants, troop catalog/grants and Castle level override. Admin grants require a reason and idempotency key; each is transactional and audited.
 - Troop grants affect reserve inventory only; no March or garrison allocation is changed.
-- Item consumption and actual gameplay effects are not implemented.
+- Item consumption and actual gameplay effects are not implemented. Realm controls operate on logical realm records only; cloud capacity provisioning, realm merging/migration and transfer of existing characters are not implemented.
 - The admin console source and API-hosted copy must be kept synchronized.
 
 ### Chat moderation
