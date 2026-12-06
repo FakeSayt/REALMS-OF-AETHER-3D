@@ -78,6 +78,19 @@ AFTER INSERT ON player_characters
 FOR EACH ROW
 EXECUTE FUNCTION initialize_character_world_position();
 
+-- Give characters that existed before this migration a persistent castle location.
+INSERT INTO character_world_positions (character_id, realm_id, q, r)
+SELECT id, realm_id, nextval('realm_spawn_coordinate_seq')::INTEGER, 0
+  FROM player_characters
+ON CONFLICT (character_id) DO NOTHING;
+
+INSERT INTO world_objects
+    (realm_id, object_type, display_name, q, r, owner_character_id)
+SELECT p.realm_id, 'castle', c.nickname || '''s Castle', p.q, p.r, c.id
+  FROM character_world_positions p
+  JOIN player_characters c ON c.id = p.character_id
+ON CONFLICT DO NOTHING;
+
 CREATE TABLE march_journeys (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     realm_id UUID NOT NULL REFERENCES realms(id) ON DELETE RESTRICT,
@@ -117,8 +130,8 @@ SELECT id, q, r,
             WHEN (q - r) % 11 = 0 THEN 'mountain'
             ELSE 'plains' END
   FROM realms
- CROSS JOIN generate_series(-20, 20) AS q
- CROSS JOIN generate_series(-20, 20) AS r
+ CROSS JOIN generate_series(-20, 20) AS qs(q)
+ CROSS JOIN generate_series(-20, 20) AS rs(r)
  WHERE abs(q + r) <= 20;
 
 INSERT INTO world_objects
