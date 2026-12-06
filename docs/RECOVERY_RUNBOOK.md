@@ -110,8 +110,8 @@ Unity scripts are committed, including AccountApiClient, in-memory GameSession a
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest CI verified after adding PostgreSQL world-map integration tests: run 47649965422, commit 4bf51b3b, success. It includes migrations 0001–0018, character smoke test, Release build and 40 passing tests (including 3 PostgreSQL integration tests):
-  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47649965422
+- Latest CI verified after adding PostgreSQL March and PvE battle integration tests: run 47650225485, commit eb552f7c, success. It includes migrations 0001–0018, character smoke test, Release build and 41 passing tests (including 4 PostgreSQL integration tests):
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47650225485
 
 Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
@@ -176,7 +176,7 @@ Open Unity:
 Start with Priority 0 in MASTER_GAME_PLAN.md:
 1. Check latest CI and main commit.
 2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService and migrations 0001–0018 for schema/SQL correctness.
-3. PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection and idempotency-key mismatch. Add the next suite for PvE battle/casualties/rewards/retries, concurrency and failure injection.
+3. PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection, idempotency-key mismatch, PvE monster report persistence, casualty application marker and reward exact-once retry. Add the next suite for concurrent duplicate claims, failure injection/atomicity and deleted-character access.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
 6. Then finish Unity login/API/castle/world-map flow as Priority 1. AccountApiClient and GameSession now exist; wire them into the generated scene/HUD and validate in Unity Editor.
