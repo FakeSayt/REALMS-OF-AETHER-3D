@@ -21,6 +21,7 @@ Last updated: 2026-12-06
 - [x] Add backend GitHub Actions build/test workflow
 - [x] Pass GitHub Actions .NET 10 restore, Release build, and automated tests
 - [x] Pass CI again after adding realm and character endpoints
+- [x] Pass CI after adding economy production calculations, castle API, and construction service
 - [ ] Execute migrations 0001–0008 against a disposable PostgreSQL database
 - [ ] Open the Unity project and generate/save the prototype scene
 
@@ -93,7 +94,7 @@ Not yet verified:
 - No live database has been provisioned and no database migrations have been executed; API endpoints have not yet been exercised against PostgreSQL.
 - No production game server or deployed website exists yet.
 - Google/Steam login, email verification, and password reset are not implemented.
-- The latest economy implementation CI run is still pending; the earlier first build attempt exposed a return-type mismatch that has been corrected in a subsequent commit. PostgreSQL integration remains untested.
+- GitHub Actions run 47589262222 completed successfully after the economy implementation: .NET restore, Release build, and all automated tests passed. PostgreSQL integration remains untested.
 - Troop allocation aggregate limits are not yet enforced in an application service.
 - March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
 
