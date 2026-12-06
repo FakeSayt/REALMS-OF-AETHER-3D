@@ -48,13 +48,92 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var identity = await GetOwnedIdentityAsync(connection, accountId, characterId, ct);
         var isAdmin = await IsAdminAsync(connection, accountId, ct);
+        var muteUntil = await GetMuteExpiryAsync(connection, identity.RealmId, accountId, ct);
+        if (muteUntil is not null && !normalized.Equals("/help", StringComparison.OrdinalIgnoreCase))
+            throw new ChatRequestException("chat_muted", $"You are muted in this realm until {muteUntil.Value:O}.");
 
         if (normalized.StartsWith('/'))
         {
             if (normalized.Equals("/help", StringComparison.OrdinalIgnoreCase))
                 return await InsertAsync(connection, identity.RealmId, "system", null, null,
-                    "Aether System", "Commands: /help, /announce <message> (admin/event manager).",
+                    "Aether System", "Commands: /help; /announce <message> (owner/admin/event manager); /mute <accountId> <minutes> <reason> and /unmute <accountId> (owner/admin/moderator).",
                     "system", ct);
+
+
+            if (normalized.StartsWith("/mute ", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!await CanModerateAsync(connection, accountId, ct))
+                    throw new ChatRequestException("permission_denied", "Only owner, administrator, or moderator can mute players.");
+                var parts = normalized.Split(' ', 4, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length != 4 || !Guid.TryParse(parts[1], out var targetAccountId)
+                    || !int.TryParse(parts[2], out var minutes) || minutes is < 1 or > 10080)
+                    throw new ChatRequestException("invalid_mute", "Usage: /mute <accountId> <minutes 1-10080> <reason>");
+                var reason = parts[3].Trim();
+                if (reason.Length is < 5 or > 500)
+                    throw new ChatRequestException("invalid_mute", "Mute reason must contain 5-500 characters.");
+                if (targetAccountId == accountId)
+                    throw new ChatRequestException("invalid_mute", "You cannot mute your own account.");
+                if (!await IsCharacterInRealmAsync(connection, identity.RealmId, targetAccountId, ct))
+                    throw new ChatRequestException("target_not_in_realm", "Target account has no active character in this realm.");
+                if (await IsPrivilegedTargetAsync(connection, targetAccountId, ct))
+                    throw new ChatRequestException("permission_denied", "Owner and administrator accounts cannot be muted by chat commands.");
+
+                await using var transaction = await connection.BeginTransactionAsync(ct);
+                DateTimeOffset expiresAt;
+                await using (var mute = new NpgsqlCommand("""
+                    INSERT INTO realm_chat_mutes(realm_id, account_id, muted_by, reason, muted_until)
+                    VALUES (@realm, @target, @actor, @reason, now() + (@minutes * interval '1 minute'))
+                    ON CONFLICT (realm_id, account_id) DO UPDATE
+                       SET muted_by = EXCLUDED.muted_by, reason = EXCLUDED.reason,
+                           muted_until = EXCLUDED.muted_until, created_at = now()
+                    RETURNING muted_until;
+                    """, connection, transaction))
+                {
+                    mute.Parameters.AddWithValue("realm", identity.RealmId);
+                    mute.Parameters.AddWithValue("target", targetAccountId);
+                    mute.Parameters.AddWithValue("actor", accountId);
+                    mute.Parameters.AddWithValue("reason", reason);
+                    mute.Parameters.AddWithValue("minutes", minutes);
+                    expiresAt = (DateTimeOffset)(await mute.ExecuteScalarAsync(ct)
+                        ?? throw new InvalidOperationException("Mute operation returned no expiry."));
+                }
+                await AdminService.WriteAuditAsync(connection, transaction, accountId, "chat.player_muted",
+                    "account", targetAccountId.ToString(), reason,
+                    JsonSerializer.Serialize(new { realmId = identity.RealmId, minutes, expiresAt }), ct);
+                var notice = await InsertInTransactionAsync(connection, transaction, identity.RealmId,
+                    "world", null, null, "Aether Moderation",
+                    $"A player has been muted for {minutes} minute(s).", "system", ct);
+                await transaction.CommitAsync(ct);
+                return notice;
+            }
+
+            if (normalized.StartsWith("/unmute ", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!await CanModerateAsync(connection, accountId, ct))
+                    throw new ChatRequestException("permission_denied", "Only owner, administrator, or moderator can unmute players.");
+                var parts = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length != 2 || !Guid.TryParse(parts[1], out var targetAccountId))
+                    throw new ChatRequestException("invalid_unmute", "Usage: /unmute <accountId>");
+                await using var transaction = await connection.BeginTransactionAsync(ct);
+                await using (var unmute = new NpgsqlCommand("""
+                    UPDATE realm_chat_mutes SET muted_until = now()
+                     WHERE realm_id = @realm AND account_id = @target AND muted_until > now();
+                    """, connection, transaction))
+                {
+                    unmute.Parameters.AddWithValue("realm", identity.RealmId);
+                    unmute.Parameters.AddWithValue("target", targetAccountId);
+                    if (await unmute.ExecuteNonQueryAsync(ct) == 0)
+                        throw new ChatRequestException("mute_not_found", "No active mute exists for this account in this realm.");
+                }
+                await AdminService.WriteAuditAsync(connection, transaction, accountId, "chat.player_unmuted",
+                    "account", targetAccountId.ToString(), "Mute removed by chat command",
+                    JsonSerializer.Serialize(new { realmId = identity.RealmId }), ct);
+                var notice = await InsertInTransactionAsync(connection, transaction, identity.RealmId,
+                    "world", null, null, "Aether Moderation",
+                    "A player mute has been lifted.", "system", ct);
+                await transaction.CommitAsync(ct);
+                return notice;
+            }
 
             if (normalized.StartsWith("/announce ", StringComparison.OrdinalIgnoreCase))
             {
