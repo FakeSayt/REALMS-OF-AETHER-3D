@@ -111,7 +111,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - A same-origin development admin page is hosted at `/admin/` and can log in, show assigned roles, and read the audit log. It is an initial shell, not yet the complete owner control panel.
 - In-game world chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`; character ownership is verified server-side and requests are rate-limited. Implemented commands: `/help` and `/announce <message>`. Announcements are restricted to owner, administrator, or event_manager and are audited. Chat supports the world channel; alliance chat deliberately returns unavailable until alliance membership exists.
 - Unity development HUD now has a world-chat view, send box, refresh action and command hint, backed by `InGameChatApiClient`. This client code has not been compiled or run in Unity Editor.
-- NOT YET IMPLEMENTED: character progression editing, custom reward bundles, role management UI, chat mute/unmute and other moderation tools, server lifecycle, events/seasons, maintenance mode, analytics, support tooling, payment approval, safe reversals, private/whisper chat, alliance chat, message history pagination and real-time push transport.
+- NOT YET IMPLEMENTED: deeper character progression editing, custom reward bundles, role management UI, server lifecycle, events/seasons, maintenance mode, analytics, support tooling, payment approval, safe reversals, private/whisper chat, alliance chat, message history pagination and real-time push transport.
 - The admin bootstrap account is not created in any live environment. It will be created on startup only after migration 0023 is applied and the two bootstrap environment variables are configured.
 
 ## Recent hardening completed (source committed; backend CI verified at commit 31660176)
@@ -159,14 +159,6 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - The admin panel is still a development console, not a complete operations dashboard. Immortal/Dragon progression editing, troop allocation editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
 - GitHub Actions run 47667759859 (commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5) completed successfully: migrations 0001–0026, schema smoke checks, .NET Release build and all 55 tests passed. CI does not compile Unity or validate the browser UI.
 
-
-- Admin resource grants: owner/administrator-only, transactional balance update + economy ledger + audit, idempotency key.
-- Admin item catalog: ten starter definitions, custom item definition creation, stack-limited grants, item transaction ledger and audit. Item consumption/effects are not yet implemented.
-- Admin Castle level override: keeps player character and Main Castle building levels consistent, blocks unsafe downgrade below other current/queued buildings, audit required.
-- Admin troop grants: catalog and reserve inventory grants, troop transaction ledger, audit and idempotent retry; grants do not alter March/garrison assignments.
-- GitHub Actions run 47666709939 passed migrations 0001–0024 and 50 tests. Migration 0025 and the new admin troop grant endpoint/tests are now in progress and must be validated by the latest CI run.
-
-- Timed chat moderation commands `/mute` and `/unmute` are implemented for owner/administrator/moderator; targets are resolved by realm nickname, staff accounts are protected, expiry is enforced server-side, and both actions are audited. Migration 0026 stores realm-scoped mute state.
 
 ## Not implemented / planned
 
