@@ -32,7 +32,6 @@ Current migrations:
 24. 0024_item_inventory_and_ledger.sql — item definitions, starter item catalog, per-character inventory and item transaction ledger.
 25. 0025_troop_inventory_ledger.sql — idempotent audit ledger for admin troop grants and future reward sources.
 26. 0026_realm_chat_moderation.sql — realm-scoped timed chat mutes, reason and moderator attribution.
-25. 0025_troop_inventory_ledger.sql — immutable/idempotent troop inventory transaction ledger for admin grants and future reward sources.
 
 Migrations 0001–0026 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
