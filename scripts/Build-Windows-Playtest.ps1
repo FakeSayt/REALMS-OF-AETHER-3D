@@ -38,7 +38,7 @@ Write-Host "Unity Editor: $UnityEditorPath"
 Write-Host "Project: $unityProject"
 Write-Host "Generating the scene and building Windows x86_64. First import may take several minutes."
 
-& $UnityEditorPath -batchmode -quit -accept-apiupdate -projectPath $unityProject -executeMethod "RealmsOfAether.Editor.WorldMapPrototypeSceneBuilder.BuildWindowsPlaytest" -logFile $logPath
+& $UnityEditorPath -batchmode -nographics -quit -accept-apiupdate -projectPath $unityProject -executeMethod "RealmsOfAether.Editor.WorldMapPrototypeSceneBuilder.BuildWindowsPlaytest" -logFile $logPath
 $unityExit = $LASTEXITCODE
 
 if ($unityExit -ne 0) {
