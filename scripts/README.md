@@ -8,7 +8,7 @@ Run PowerShell from the repository root.
 .\scripts\Start-Local-Playtest.ps1
 ```
 
-This starts an isolated PostgreSQL 17 container, applies the repository migrations on first database initialization, and runs the API on `http://localhost:5000`. Keep the PowerShell window open while playing. Docker Desktop and the .NET 10 SDK must be installed.
+This starts an isolated PostgreSQL 17 container, applies the repository migrations on first database initialization, and runs the API on `http://localhost:5000`. Keep the PowerShell window open while playing. Docker Desktop and the .NET 10 SDK must be installed. To use an existing database instead, pass `-SkipDatabase -DatabaseConnectionString "Host=...;Database=...;Username=...;Password=..."`.
 
 The database is development-only and bound to localhost. Do not expose it or the HTTP API to the public internet. The local database password in the compose file is intentionally non-production.
 
