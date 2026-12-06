@@ -146,6 +146,18 @@ BEGIN
     IF row_count <> 0 THEN
         RAISE EXCEPTION 'New character unexpectedly has an active March journey';
     END IF;
+
+    SELECT count(*) INTO row_count FROM monster_loot_rules WHERE enabled = TRUE;
+    IF row_count <> 3 THEN
+        RAISE EXCEPTION 'Expected 3 enabled monster loot rules, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM monster_reward_claims
+     WHERE character_id = test_character;
+    IF row_count <> 0 THEN
+        RAISE EXCEPTION 'New character unexpectedly has a monster reward claim';
+    END IF;
 END;
 $$;
 
