@@ -105,6 +105,8 @@ public sealed class BattleReportService(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("attacker_snapshot", JsonSerializer.Serialize(attackerSnapshot, JsonOptions));
         command.Parameters.AddWithValue("defender_snapshot", JsonSerializer.Serialize(defenderSnapshot, JsonOptions));
         command.Parameters.AddWithValue("round_log", JsonSerializer.Serialize(result.RoundLog, JsonOptions));
+        command.Parameters.AddWithValue("attacker_unit_results", JsonSerializer.Serialize(result.Attacker, JsonOptions));
+        command.Parameters.AddWithValue("defender_unit_results", JsonSerializer.Serialize(result.Defender, JsonOptions));
         command.Parameters.AddWithValue("idempotency_key", idempotencyKey.Trim());
         var reportId = (Guid)(await command.ExecuteScalarAsync(cancellationToken)
             ?? throw new InvalidOperationException("Battle report could not be persisted."));
