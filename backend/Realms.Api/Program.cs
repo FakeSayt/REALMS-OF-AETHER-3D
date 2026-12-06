@@ -8,6 +8,8 @@ using Realms.Infrastructure.Economy;
 using Realms.Infrastructure.Research;
 using Realms.Infrastructure.Military;
 using Realms.Infrastructure.World;
+using Realms.Infrastructure.Administration;
+using Realms.Infrastructure.Chat;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,9 +28,27 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy("chat", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 8,
+                Window = TimeSpan.FromSeconds(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 var app = builder.Build();
+
+using (var bootstrapScope = app.Services.CreateScope())
+{
+    var bootstrapper = bootstrapScope.ServiceProvider.GetRequiredService<AdminBootstrapper>();
+    await bootstrapper.InitializeAsync(
+        builder.Configuration["ADMIN_BOOTSTRAP_EMAIL"],
+        builder.Configuration["ADMIN_BOOTSTRAP_PASSWORD"]);
+}
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
@@ -566,9 +586,60 @@ battleRoutes.MapGet("/", async (
     return history is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(history);
 });
 
+
+var adminRoutes = app.MapGroup("/api/v1/admin").WithTags("Administration");
+adminRoutes.MapGet("/me", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var roles = await admins.GetRolesAsync(account.AccountId, ct);
+    if (roles.Count == 0) return Results.Forbid();
+    return Results.Ok(new { account.AccountId, account.Email, roles });
+});
+adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(account.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(account.AccountId, "administrator", ct))
+        return Results.Forbid();
+    return Results.Ok(await admins.GetAuditAsync(limit ?? 50, ct));
+});
+
+var chatRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/chat")
+    .WithTags("In-game Chat").RequireRateLimiting("chat");
+chatRoutes.MapGet("/", async (Guid characterId, string? channel, long? afterId,
+    HttpContext context, ChatService chat, CancellationToken ct) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try { return Results.Ok(await chat.GetMessagesAsync(account.AccountId, characterId,
+        channel ?? "world", afterId ?? 0, ct)); }
+    catch (ChatRequestException ex) { return Results.BadRequest(new { error = ex.Code, message = ex.Message }); }
+});
+chatRoutes.MapPost("/", async (Guid characterId, SendChatMessageRequest request,
+    HttpContext context, ChatService chat, CancellationToken ct) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        var result = await chat.SendAsync(account.AccountId, characterId, request.Message, ct);
+        return Results.Ok(result);
+    }
+    catch (ChatRequestException ex)
+    {
+        var status = ex.Code == "character_not_found" ? StatusCodes.Status404NotFound
+            : ex.Code == "permission_denied" ? StatusCodes.Status403Forbidden
+            : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = ex.Code, message = ex.Message }, statusCode: status);
+    }
+});
+
 app.Run();
 
 internal sealed record RegisterRequest(string Email, string Password);
+internal sealed record SendChatMessageRequest(string Message);
 internal sealed record CreateCharacterRequest(string RealmSlug, string Nickname);
 internal sealed record LoginRequest(string Email, string Password);
 internal sealed record StartBuildingUpgradeRequest(string IdempotencyKey);
