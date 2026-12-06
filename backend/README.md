@@ -125,3 +125,10 @@ Authenticated API routes:
 - `POST /api/v1/characters/{characterId}/world/marches/{marchId}/return` — order a March at its destination to return.
 
 Hex distance uses axial coordinates. Initial travel tuning is 60 seconds per hex, reduced by speed bonuses in the pure calculator (minimum 15 seconds per hex); no technology or troop speed bonuses are yet wired into dispatch. Arrival processing is currently request-driven rather than a background worker. Dispatch, arrival, and return are persisted and account-scoped. PvP can be resolved once two Marches are at the same hex; PvE monster resolution, gathering rewards, and reinforcement effects are not yet connected to arrival. March movement uses a single outbound/return journey record; visual interpolation and live map movement are Unity client work.
+
+
+### PvE monster battles
+
+`POST /api/v1/characters/{characterId}/battles/resolve-monster` accepts `attackerMarchId`, `monsterObjectId`, and `idempotencyKey`. The March must have completed its outbound journey to that exact monster with an `attack` or `hunt` mission. The server creates a level-scaled five-unit monster squad, simulates the battle, persists an immutable PvE report, and applies attacker troop casualties through the same idempotent Hospital/inventory pipeline. A defeated monster is marked depleted. Repeated commands return the original report and do not apply casualties twice.
+
+Monster combat stats are currently generated from the world-object level as prototype balance; monster drops, resource rewards, respawn timers, boss phases, and co-op PvE are not implemented yet.
