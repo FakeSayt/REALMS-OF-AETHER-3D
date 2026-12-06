@@ -5,6 +5,7 @@ using Realms.Infrastructure;
 using Realms.Infrastructure.Authentication;
 using Realms.Infrastructure.Characters;
 using Realms.Infrastructure.Economy;
+using Realms.Infrastructure.Research;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -239,12 +240,46 @@ castleRoutes.MapPost("/buildings/{buildingId}/upgrade", async (
     }
 });
 
+
+var researchRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/research").WithTags("Academy Research");
+
+researchRoutes.MapGet("/", async (
+    Guid characterId, HttpContext context, AcademyResearchService research,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var state = await research.GetStateAsync(account.AccountId, characterId, cancellationToken);
+    return state is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(state);
+});
+
+researchRoutes.MapPost("/{researchId}/start", async (
+    Guid characterId, string researchId, StartResearchRequest request,
+    HttpContext context, AcademyResearchService research, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        return Results.Ok(await research.StartAsync(account.AccountId, characterId,
+            researchId, request.IdempotencyKey, cancellationToken));
+    }
+    catch (ResearchRequestException exception)
+    {
+        var status = exception.Code == "character_not_found" ? StatusCodes.Status404NotFound
+            : exception.Code is "research_queue_full" or "insufficient_resources" or "academy_requirement"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 app.Run();
 
 internal sealed record RegisterRequest(string Email, string Password);
 internal sealed record CreateCharacterRequest(string RealmSlug, string Nickname);
 internal sealed record LoginRequest(string Email, string Password);
 internal sealed record StartBuildingUpgradeRequest(string IdempotencyKey);
+internal sealed record StartResearchRequest(string IdempotencyKey);
 internal sealed record AuthResponse(
     Guid AccountId,
     string Email,
