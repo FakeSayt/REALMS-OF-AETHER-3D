@@ -59,6 +59,16 @@ namespace RealmsOfAether.Client.World
     }
 
     [Serializable]
+    public sealed class GatherResultDto
+    {
+        public string journeyId;
+        public string worldObjectId;
+        public string resourceType;
+        public long amount;
+        public long remainingAmount;
+    }
+
+    [Serializable]
     public sealed class BattleReportResponseDto
     {
         public string reportId;
@@ -102,6 +112,7 @@ namespace RealmsOfAether.Client.World
         public event Action<WorldMapResponseDto> MapLoaded;
         public event Action<MarchJourneyResponseDto> JourneyUpdated;
         public event Action<BattleReportResponseDto> BattleResolved;
+        public event Action<GatherResultDto> ResourcesGathered;
         public event Action<string> RequestFailed;
 
         public void Configure(string apiBaseUrl, string activeCharacterId, string bearerToken)
@@ -178,6 +189,15 @@ namespace RealmsOfAether.Client.World
                 + "/world/marches/" + Uri.EscapeDataString(marchId);
             StartCoroutine(Send("GET", path, null,
                 response => JourneyUpdated?.Invoke(JsonUtility.FromJson<MarchJourneyResponseDto>(response))));
+        }
+
+        public void GatherResources(string marchId)
+        {
+            if (!IsConfigured()) return;
+            var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId)
+                + "/world/marches/" + Uri.EscapeDataString(marchId) + "/gather";
+            StartCoroutine(Send("POST", path, "{}", 
+                response => ResourcesGathered?.Invoke(JsonUtility.FromJson<GatherResultDto>(response))));
         }
 
         public void ReturnMarch(string marchId)
