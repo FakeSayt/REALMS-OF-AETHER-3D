@@ -10,7 +10,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0022 committed.
 - CI: run 47659405887, commit 31660176a0c2b573d12bf40317989ea992d5a20c, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded, and all 48 tests passed. This includes the corrected execute-damage assertion and authenticated March overview integration/ownership test. Unity scripts are not compiled by this backend workflow.
-- Unity: account/castle/world-map/March gameplay flow is wired in source and the generated world scene; Unity Editor import, compile, runtime and Windows build remain unverified.
+- Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
 Important distinction: CI success verifies the tested commit and pipeline. It does not prove production deployment, live service operation, Unity runtime behavior or complete end-to-end gameplay.
@@ -93,6 +93,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - WorldMapApiClient can configure itself from the authenticated GameSession and load the owned character's five March slots.
 - AccountPrototypeHud now lists active server world targets and Marches, dispatches mission-specific hunt/gather/scout commands, restores in-progress journeys after login/character selection, refreshes journey status, prevents duplicate PvE button use, resolves monster battles at the destination, gathers resources, returns Marches, and displays the saved battle winner/round summary. It loads the Immortal roster, displays stats/skills, submits skill upgrades, and refreshes XP, resources and map state after rewards. The renderer replaces the offline preview with server-rendered hex tiles and world objects. This is a functional development HUD flow in source, not yet validated in Unity Editor.
 - WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene. Offline preview geometry is grouped and hidden after the server map loads.
+- Added `BuildWindowsPlaytest()` to generate the scene and build `Builds/Windows/REALMS_OF_AETHER_3D.exe` through Unity BuildPipeline.
+- Added `docker-compose.playtest.yml`, `scripts/Start-Local-Playtest.ps1`, and `scripts/Build-Windows-Playtest.ps1` to automate a local disposable PostgreSQL 17 database, API startup, and Windows x86_64 build. These scripts have been committed but not executed in this environment.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
 ## Recent hardening completed (source committed; backend CI verified at commit 31660176)
@@ -138,8 +140,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Next tasks — strict priority
 
-1. **Priority 0: Unity validation.** Import the current Unity project, resolve compile/runtime issues, generate the scene and validate the connected gameplay loop.
-2. **Priority 1: Windows test build.** Build x86_64 Windows after Unity validation and test on a clean Windows machine.
+1. **Priority 0: Unity validation.** Run the new Windows build script on a machine with licensed Unity 6 and Windows Build Support; resolve any import/compiler/build errors, then validate the connected gameplay loop.
+2. **Priority 1: Windows test build.** Complete a successful x86_64 build and test it on a clean Windows machine using the local backend helper.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
 4. **Priority 3: military.** Complete Immortal level-up thresholds/rewards and advanced skill effects (healing and active skill damage), then equipment, battle replay, garrison and reinforcements (T4–T10 source data already exists).
 5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
