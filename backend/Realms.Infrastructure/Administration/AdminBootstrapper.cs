@@ -57,13 +57,22 @@ public sealed class AdminBootstrapper(
                 ?? throw new InvalidOperationException("Bootstrap owner account could not be loaded."));
         }
 
+        var roleCreated = 0;
         await using (var role = new NpgsqlCommand("""
             INSERT INTO account_admin_roles(account_id, role)
             VALUES (@account_id, 'owner') ON CONFLICT DO NOTHING;
             """, connection, transaction))
         {
             role.Parameters.AddWithValue("account_id", accountId);
-            await role.ExecuteNonQueryAsync(ct);
+            roleCreated = await role.ExecuteNonQueryAsync(ct);
+        }
+
+        if (roleCreated == 1)
+        {
+            await AdminService.WriteAuditAsync(connection, transaction, accountId,
+                "admin.bootstrap_owner", "account", accountId.ToString(),
+                "Owner role granted by explicit environment bootstrap",
+                "{\"source\":\"environment_bootstrap\"}", ct);
         }
 
         await transaction.CommitAsync(ct);
