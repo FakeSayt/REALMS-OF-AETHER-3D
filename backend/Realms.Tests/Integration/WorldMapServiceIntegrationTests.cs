@@ -209,8 +209,9 @@ public sealed class WorldMapServiceIntegrationTests
         await using var dataSource = NpgsqlDataSource.Create(connectionString);
         var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
         var admin = new AdminService(dataSource);
+        var runKey = Guid.NewGuid().ToString("N")[..8];
         await admin.GrantTroopsAsync(accountId, characterId, "infantry_t1", 1000,
-            "integration-allocation-fund-01", "Fund allocation integration test");
+            $"integration-allocation-fund-{runKey}", "Fund allocation integration test");
 
         Guid marchId, garrisonId;
         await using (var connection = await dataSource.OpenConnectionAsync())
@@ -231,7 +232,7 @@ public sealed class WorldMapServiceIntegrationTests
                 ?? throw new InvalidOperationException("Starter garrison missing."));
         }
 
-        const string key = "integration-admin-allocation-01";
+        var key = $"integration-admin-allocation-{runKey}";
         var first = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
             "march", marchId, 700, key, "Integration allocation assignment");
         var retry = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
@@ -240,11 +241,11 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.True(retry.AlreadyProcessed);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
-                "garrison", garrisonId, 400, "integration-admin-allocation-02",
+                "garrison", garrisonId, 400, $"integration-admin-allocation-over-{runKey}",
                 "Reject excess garrison assignment"));
 
         var cleared = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
-            "march", marchId, 0, "integration-admin-allocation-03", "Clear integration allocation");
+            "march", marchId, 0, $"integration-admin-allocation-clear-{runKey}", "Clear integration allocation");
         Assert.Equal(0, cleared.Quantity);
 
         await using var verify = await dataSource.OpenConnectionAsync();
@@ -274,10 +275,11 @@ public sealed class WorldMapServiceIntegrationTests
         await using var dataSource = NpgsqlDataSource.Create(connectionString);
         var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
         var admin = new AdminService(dataSource);
+        var runKey = Guid.NewGuid().ToString("N")[..8];
         var foodBefore = await ReadResourceBalanceAsync(dataSource, characterId, "food");
         var shieldBefore = await ReadCharacterItemQuantityAsync(dataSource, characterId, "peace_shield_8h");
 
-        var bundle = await admin.CreateRewardBundleAsync(accountId, "integration-reward-pack",
+        var bundle = await admin.CreateRewardBundleAsync(accountId, $"integration-reward-pack-{runKey}",
             "Integration Reward Pack", "Reward bundle used by database integration tests.",
             new AdminRewardBundleEntryInput[]
             {
@@ -286,7 +288,7 @@ public sealed class WorldMapServiceIntegrationTests
                 new("troop", null, null, "infantry_t1", 150)
             }, "Integration test reward bundle creation");
 
-        const string key = "integration-reward-bundle-grant-01";
+        var key = $"integration-reward-bundle-grant-{runKey}";
         var first = await admin.GrantRewardBundleAsync(accountId, characterId, bundle.Id, key,
             "Integration test reward bundle grant");
         var retry = await admin.GrantRewardBundleAsync(accountId, characterId, bundle.Id, key,
@@ -326,7 +328,7 @@ public sealed class WorldMapServiceIntegrationTests
             await set.ExecuteNonQueryAsync();
         }
 
-        var invalidBundle = await admin.CreateRewardBundleAsync(accountId, "integration-invalid-pack",
+        var invalidBundle = await admin.CreateRewardBundleAsync(accountId, $"integration-invalid-pack-{runKey}",
             "Integration Invalid Pack", "Must fail atomically when an item stack would overflow.",
             new AdminRewardBundleEntryInput[]
             {
@@ -336,7 +338,7 @@ public sealed class WorldMapServiceIntegrationTests
         var woodBefore = await ReadResourceBalanceAsync(dataSource, characterId, "wood");
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             admin.GrantRewardBundleAsync(accountId, characterId, invalidBundle.Id,
-                "integration-reward-bundle-grant-02", "Test atomic reward bundle rollback"));
+                $"integration-reward-bundle-rollback-{runKey}", "Test atomic reward bundle rollback"));
         Assert.Equal(woodBefore, await ReadResourceBalanceAsync(dataSource, characterId, "wood"));
     }
 
