@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0026 committed.
-- Latest backend CI: run 47667759859, commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5, completed successfully: migrations 0001–0026 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 55 tests passed. Integration coverage includes resource/item/troop grants, Castle-level editing, chat mute/unmute, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
+- Latest backend CI: run 47668063304, commit e35d655d83cb29d5d8f2b5bfa0d28ce65600e546, completed successfully: migrations 0001–0026 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 56 tests passed. Integration coverage includes resource/item/troop grants, Castle and Immortal/Dragon progression editing, chat mute/unmute, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -155,9 +155,10 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Migration 0024 adds a seeded 10-item catalog, per-character item inventory and item transaction ledger. Admins can create custom item definitions and grant existing items, with active-definition checks, per-item stack caps, idempotency and audit records. Item consumption/effects are not yet wired into gameplay.
 - Player search includes character IDs so admins can target a character for resource/item grants. Search roles remain owner/administrator/support; grant and catalog changes are owner/administrator only.
 - Castle level editing is implemented for owner/administrator: it updates the character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
+- Immortal and Dragon admin roster endpoints list owned unit IDs and current level/stars/XP. Owner/administrator can edit level (1–100), stars (1–6) and XP (0–1,000,000,000,000); each change is transactional and audited.
 - Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
-- The admin panel is still a development console, not a complete operations dashboard. Immortal/Dragon progression editing, troop allocation editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
-- GitHub Actions run 47667759859 (commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5) completed successfully: migrations 0001–0026, schema smoke checks, .NET Release build and all 55 tests passed. CI does not compile Unity or validate the browser UI.
+- The admin panel is still a development console, not a complete operations dashboard. Troop allocation editing, reward bundles, additional role management, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
+- GitHub Actions run 47668063304 (commit e35d655d83cb29d5d8f2b5bfa0d28ce65600e546) completed successfully: migrations 0001–0026, schema smoke checks, .NET Release build and all 56 tests passed. CI does not compile Unity or validate the browser UI.
 
 
 ## Not implemented / planned
