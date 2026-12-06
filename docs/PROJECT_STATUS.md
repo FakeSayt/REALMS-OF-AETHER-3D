@@ -12,10 +12,11 @@ Last updated: 2026-12-06
 - [x] Add core resource value objects and unit test cases
 - [x] Add first PostgreSQL migrations for accounts, characters, resources, castle buildings, and construction queues
 - [x] Add initial building upgrade quote calculator and test cases
+- [x] Add Unity 6 project skeleton, camera controller, HUD, and castle scene generator
+- [ ] Open the Unity project and generate/save the prototype scene
 - [ ] Run .NET restore/build/test in a real development environment
 - [ ] Execute migrations against a disposable PostgreSQL database
 - [ ] Add PostgreSQL connection and persistence layer
-- [ ] Add Unity client project and first playable scene
 - [ ] Add CI pipeline
 
 ## Confirmed game decisions
@@ -61,12 +62,13 @@ Committed to the repository:
 - Unit test cases for resource wallet and building upgrade rules
 - PostgreSQL migration for accounts, realms, external identities, character slots, resource balances, and resource ledger
 - PostgreSQL migration for 20 fixed castle buildings, three construction queue slots, upgrade history, and Warehouse offline storage caps
+- Unity 6 project skeleton, prototype camera and HUD scripts, and an editor menu command that generates a greybox castle scene
 
 Not yet verified:
 - No build, package restore, or test run has been executed in this environment.
 - SQL migrations have been committed but not executed against PostgreSQL.
-- No Unity project, playable scene, website, or deployed server has been created yet.
-- API does not yet persist game state to a database.
+- The Unity scene generator has not been run in the Unity editor; generated scene/material assets are not yet committed.
+- No live database, authenticated game session, website, or deployed server exists yet.
 
 The remaining game systems above are design requirements, not completed features. A system is only complete after source, tests, and integration are present and verified.
 
