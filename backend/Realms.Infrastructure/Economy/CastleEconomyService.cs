@@ -431,11 +431,11 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
         Guid characterId, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand("""
-            SELECT slot FROM generate_series(1, 3) AS slot
+            SELECT candidate.slot FROM generate_series(1, 3) AS candidate(slot)
              WHERE NOT EXISTS (
                  SELECT 1 FROM construction_queue
-                  WHERE character_id = @character_id AND queue_slot = slot)
-             ORDER BY slot LIMIT 1;
+                  WHERE character_id = @character_id AND queue_slot = candidate.slot)
+             ORDER BY candidate.slot LIMIT 1;
             """, connection, transaction);
         command.Parameters.AddWithValue("character_id", characterId);
         var result = await command.ExecuteScalarAsync(cancellationToken);
@@ -451,7 +451,7 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
               FROM construction_queue
              WHERE character_id = @character_id AND command_idempotency_key = @key
             UNION ALL
-            SELECT NULL::uuid, building_id, to_level, 0, 0, 0, 0, 0, completed_at
+            SELECT NULL::uuid, building_id, to_level, 0::smallint, 0::bigint, 0::bigint, 0::bigint, 0::bigint, completed_at
               FROM building_upgrade_history
              WHERE character_id = @character_id AND command_idempotency_key = @key
             LIMIT 1;
