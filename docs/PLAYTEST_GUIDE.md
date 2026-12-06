@@ -49,6 +49,8 @@ After a successful build, leave the API running, launch the executable, and use 
 After testing, close the game, stop the API with Ctrl+C, then run `.\scripts\Stop-Local-Playtest.ps1` to stop PostgreSQL while preserving your local test data.
 
 ## Admin panel and test owner account
+- Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
+
 
 The admin panel is served by the API at `http://localhost:5000/admin/` after the API starts. The initial prototype supports login, role display and viewing the audit log.
 
