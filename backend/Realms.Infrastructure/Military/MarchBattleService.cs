@@ -428,7 +428,16 @@ public sealed class MarchBattleService(
                           AND owned.immortal_id = ci.id
                           AND skill.effect_key = 'back_row_damage_pct'
                           AND skill.unlock_immortal_level <= ci.level
-                   ),  0)::numeric(8,4) AS back_row_damage_bonus_pct
+                   ),  0)::numeric(8,4) AS back_row_damage_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM character_immortal_skills owned
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE owned.character_id = ci.character_id
+                          AND owned.immortal_id = ci.id
+                          AND skill.effect_key = 'execute_damage_pct'
+                          AND skill.unlock_immortal_level <= ci.level
+                   ), 0)::numeric(8,4) AS execute_damage_bonus_pct
               FROM march_immortal_slots mi
               JOIN character_immortals ci
                 ON ci.id = mi.immortal_id AND ci.character_id = mi.character_id
@@ -455,7 +464,8 @@ public sealed class MarchBattleService(
                     Scale(reader.GetInt32(3), attackScale), Scale(reader.GetInt32(4), defenseScale),
                     Scale(reader.GetInt32(5), healthScale), 1,
                     slot <= 3 ? BattleRow.Front : BattleRow.Back,
-                    BackRowDamageBonusPct: (double)reader.GetDecimal(10)));
+                    BackRowDamageBonusPct: (double)reader.GetDecimal(10),
+                    ExecuteDamageBonusPct: (double)reader.GetDecimal(11)));
             }
         }
 
