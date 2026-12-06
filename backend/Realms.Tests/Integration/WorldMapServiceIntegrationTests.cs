@@ -181,6 +181,9 @@ public sealed class WorldMapServiceIntegrationTests
             service.SetRealmStatusAsync(accountId, created.Id, "open",
                 "Integration test cannot reopen closed realm"));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetRealmStatusAsync(accountId, populatedRealmId, "maintenance",
+                "Integration test cannot take the last open realm offline"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.SetRealmStatusAsync(accountId, populatedRealmId, "closed",
                 "Integration test cannot close populated realm"));
 
