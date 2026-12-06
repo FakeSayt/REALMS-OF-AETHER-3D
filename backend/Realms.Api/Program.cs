@@ -459,6 +459,29 @@ battleRoutes.MapPost("/resolve", async (
     }
 });
 
+battleRoutes.MapPost("/resolve-monster", async (
+    Guid characterId, ResolveMonsterBattleRequest request, HttpContext context,
+    MarchBattleService battles, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        var reportId = await battles.ResolveMonsterAsync(account.AccountId, characterId,
+            request.AttackerMarchId, request.MonsterObjectId,
+            request.IdempotencyKey, cancellationToken);
+        return Results.Ok(new { reportId });
+    }
+    catch (MarchBattleRequestException exception)
+    {
+        var status = exception.Code is "attacker_march_not_found" or "monster_not_found"
+            ? StatusCodes.Status404NotFound
+            : exception.Code is "invalid_monster_target" or "idempotency_key_reused"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 battleRoutes.MapGet("/{reportId:guid}", async (
     Guid characterId, Guid reportId, HttpContext context,
     BattleReportService reports, CancellationToken cancellationToken) =>
@@ -499,3 +522,5 @@ internal sealed record StartHealingRequest(string TroopId, long Quantity, string
 internal sealed record ResolveMarchBattleRequest(Guid AttackerMarchId, Guid DefenderCharacterId, Guid DefenderMarchId, string IdempotencyKey);
 
 public sealed record DispatchMarchRequest(Guid TargetObjectId, string Mission, string IdempotencyKey);
+
+public sealed record ResolveMonsterBattleRequest(Guid AttackerMarchId, Guid MonsterObjectId, string IdempotencyKey);
