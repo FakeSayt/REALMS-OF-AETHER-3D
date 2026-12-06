@@ -840,7 +840,7 @@ chatRoutes.MapPost("/", async (Guid characterId, SendChatMessageRequest request,
     catch (ChatRequestException ex)
     {
         var status = ex.Code == "character_not_found" ? StatusCodes.Status404NotFound
-            : ex.Code == "permission_denied" ? StatusCodes.Status403Forbidden
+            : ex.Code is "permission_denied" or "chat_muted" ? StatusCodes.Status403Forbidden
             : StatusCodes.Status400BadRequest;
         return Results.Json(new { error = ex.Code, message = ex.Message }, statusCode: status);
     }
