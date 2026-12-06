@@ -8,6 +8,8 @@ using Realms.Infrastructure.Economy;
 using Realms.Infrastructure.Research;
 using Realms.Infrastructure.Military;
 using Realms.Infrastructure.World;
+using Realms.Infrastructure.Administration;
+using Realms.Infrastructure.Chat;
 
 namespace Realms.Infrastructure;
 
@@ -44,6 +46,9 @@ public static class DependencyInjection
         services.AddScoped<BattleCasualtyService>();
         services.AddScoped<MarchBattleService>();
         services.AddScoped<WorldMapService>();
+        services.AddScoped<AdminService>();
+        services.AddScoped<AdminBootstrapper>();
+        services.AddScoped<ChatService>();
         return services;
     }
 }
