@@ -142,11 +142,11 @@ SELECT id, q, r,
 
 INSERT INTO world_objects
     (realm_id, object_type, display_name, q, r, level, resource_type, resource_amount)
-SELECT id, 'monster', 'Shadow Wolf Pack', 1003, 1002, 1, NULL, NULL FROM realms
+SELECT id, 'monster', 'Shadow Wolf Pack', 1003, 1002, 1, NULL::TEXT, NULL::BIGINT FROM realms
 UNION ALL
-SELECT id, 'monster', 'Fire Golem', 996, 1003, 3, NULL, NULL FROM realms
+SELECT id, 'monster', 'Fire Golem', 996, 1003, 3, NULL::TEXT, NULL::BIGINT FROM realms
 UNION ALL
-SELECT id, 'monster', 'Ice Giant', 1007, 995, 5, NULL, NULL FROM realms
+SELECT id, 'monster', 'Ice Giant', 1007, 995, 5, NULL::TEXT, NULL::BIGINT FROM realms
 UNION ALL
 SELECT id, 'resource_node', 'Food Grove', 1002, 997, 1, 'food', 50000 FROM realms
 UNION ALL
@@ -154,7 +154,7 @@ SELECT id, 'resource_node', 'Ancient Sawmill', 995, 998, 1, 'wood', 50000 FROM r
 UNION ALL
 SELECT id, 'resource_node', 'Stone Quarry', 1006, 1004, 1, 'stone', 50000 FROM realms
 UNION ALL
-SELECT id, 'ruin', 'Forgotten Ruins', 992, 1006, 2, NULL, NULL FROM realms
+SELECT id, 'ruin', 'Forgotten Ruins', 992, 1006, 2, NULL::TEXT, NULL::BIGINT FROM realms
 ON CONFLICT (realm_id, q, r) DO NOTHING;
 
 COMMIT;
