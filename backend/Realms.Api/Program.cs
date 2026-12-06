@@ -4,6 +4,7 @@ using Npgsql;
 using Realms.Infrastructure;
 using Realms.Infrastructure.Authentication;
 using Realms.Infrastructure.Characters;
+using Realms.Infrastructure.Economy;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -193,11 +194,57 @@ characterRoutes.MapPost("/{characterId:guid}/select", async (
         : Results.NotFound(new { error = "character_not_found" });
 });
 
+var castleRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/castle")
+    .WithTags("Castle");
+
+castleRoutes.MapGet("/", async (
+    Guid characterId,
+    HttpContext context,
+    CastleEconomyService economy,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null)
+        return Results.Unauthorized();
+
+    var state = await economy.GetStateAsync(account.AccountId, characterId, cancellationToken);
+    return state is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(state);
+});
+
+castleRoutes.MapPost("/buildings/{buildingId}/upgrade", async (
+    Guid characterId,
+    string buildingId,
+    StartBuildingUpgradeRequest request,
+    HttpContext context,
+    CastleEconomyService economy,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null)
+        return Results.Unauthorized();
+
+    try
+    {
+        var result = await economy.StartUpgradeAsync(account.AccountId, characterId,
+            buildingId, request.IdempotencyKey, cancellationToken);
+        return Results.Ok(result);
+    }
+    catch (EconomyRequestException exception)
+    {
+        var status = exception.Code == "character_not_found" ? StatusCodes.Status404NotFound
+            : exception.Code == "insufficient_resources" || exception.Code == "construction_queues_full"
+                ? StatusCodes.Status409Conflict
+                : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 app.Run();
 
 internal sealed record RegisterRequest(string Email, string Password);
 internal sealed record CreateCharacterRequest(string RealmSlug, string Nickname);
 internal sealed record LoginRequest(string Email, string Password);
+internal sealed record StartBuildingUpgradeRequest(string IdempotencyKey);
 internal sealed record AuthResponse(
     Guid AccountId,
     string Email,
