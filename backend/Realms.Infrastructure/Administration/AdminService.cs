@@ -1206,6 +1206,8 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             throw new ArgumentException("Event end must be after its start.", nameof(endsAt));
         if (nextStatus == "scheduled" && startsAt <= DateTimeOffset.UtcNow)
             throw new ArgumentException("A scheduled event must start in the future.", nameof(startsAt));
+        if (nextStatus == "active" && startsAt > DateTimeOffset.UtcNow)
+            throw new ArgumentException("An event cannot be activated before its start time.", nameof(startsAt));
         if (cleanReason.Length is < 5 or > 500)
             throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
 
