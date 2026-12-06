@@ -169,6 +169,13 @@ BEGIN
     IF row_count <> 0 THEN
         RAISE EXCEPTION 'New character unexpectedly has a monster reward claim';
     END IF;
+
+    SELECT count(*) INTO row_count
+      FROM march_gather_claims
+     WHERE character_id = test_character;
+    IF row_count <> 0 THEN
+        RAISE EXCEPTION 'New character unexpectedly has a gather claim';
+    END IF;
 END;
 $$;
 
