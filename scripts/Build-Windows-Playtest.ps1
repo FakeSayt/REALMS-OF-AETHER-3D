@@ -15,11 +15,18 @@ if ([string]::IsNullOrWhiteSpace($UnityEditorPath)) {
         $UnityEditorPath = $candidate.Source
     } else {
         $hubEditors = Join-Path $env:ProgramFiles "Unity/Hub/Editor"
-        $editor = Get-ChildItem $hubEditors -Filter Unity.exe -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match "\\Editor\\Unity\.exe$" } |
-            Sort-Object FullName -Descending |
-            Select-Object -First 1
-        if ($editor) { $UnityEditorPath = $editor.FullName }
+        $preferredEditor = Join-Path $hubEditors "6000.0.0f1/Editor/Unity.exe"
+        if (Test-Path $preferredEditor) {
+            $UnityEditorPath = $preferredEditor
+        } else {
+            $editor = Get-ChildItem $hubEditors -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -like "6000.*" } |
+                Sort-Object Name -Descending |
+                ForEach-Object { Join-Path $_.FullName "Editor/Unity.exe" } |
+                Where-Object { Test-Path $_ } |
+                Select-Object -First 1
+            if ($editor) { $UnityEditorPath = $editor }
+        }
     }
 }
 
