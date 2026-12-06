@@ -49,7 +49,8 @@ public sealed class TroopAllocationService(NpgsqlDataSource dataSource)
 
         await using (var target = new NpgsqlCommand(normalizedType == "march" ? """
             SELECT EXISTS (SELECT 1 FROM character_marches
-             WHERE id = @assignment_id AND character_id = @character_id AND is_unlocked = TRUE);
+             WHERE id = @assignment_id AND character_id = @character_id
+               AND is_unlocked = TRUE AND status = 'idle');
             """ : """
             SELECT EXISTS (SELECT 1 FROM character_garrisons
              WHERE id = @assignment_id AND character_id = @character_id);
