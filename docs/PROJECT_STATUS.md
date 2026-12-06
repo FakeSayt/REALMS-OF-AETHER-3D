@@ -99,20 +99,9 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Added `docker-compose.playtest.yml`, `scripts/Start-Local-Playtest.ps1`, and `scripts/Build-Windows-Playtest.ps1` to automate a local disposable PostgreSQL 17 database, API startup, and Windows x86_64 build. These scripts have been committed but not executed in this environment.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
-## Administration and social systems — partial development console
-- Latest admin/chat CI: run 47662223376, commit 540495fba00db67529ea171c761259d70318a1e6, completed successfully. PostgreSQL migrations, Release build and test steps all passed after adding the audited owner-bootstrap grant. Unity remains uncompiled/unverified.
+## Administration and social systems
 
-- Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
-
-
-- Migration 0023 adds account admin roles (owner, administrator, moderator, support, event_manager), append-only admin audit records, and realm chat message storage. Existing migrations 0001–0022 remain immutable.
-- Backend RBAC service reads roles from PostgreSQL. The admin API currently exposes authenticated `GET /api/v1/admin/me` and owner/administrator-only `GET /api/v1/admin/audit`.
-- Optional startup bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`. It creates the account if absent and grants owner; password must be at least 16 characters. No default password or secret is committed. If the email already belongs to an account, bootstrap does not replace that account's password.
-- A same-origin development admin page is hosted at `/admin/` and can log in, show assigned roles, and read the audit log. It is an initial shell, not yet the complete owner control panel.
-- In-game world chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`; character ownership is verified server-side and requests are rate-limited. Implemented commands: `/help` and `/announce <message>`. Announcements are restricted to owner, administrator, or event_manager and are audited. Chat supports the world channel; alliance chat deliberately returns unavailable until alliance membership exists.
-- Unity development HUD now has a world-chat view, send box, refresh action and command hint, backed by `InGameChatApiClient`. This client code has not been compiled or run in Unity Editor.
-- NOT YET IMPLEMENTED: deeper character progression editing, custom reward bundles, role management UI, server lifecycle, events/seasons, maintenance mode, analytics, support tooling, payment approval, safe reversals, private/whisper chat, alliance chat, message history pagination and real-time push transport.
-- The admin bootstrap account is not created in any live environment. It will be created on startup only after migration 0023 is applied and the two bootstrap environment variables are configured.
+The current admin console, role controls, player management, grants, progression tools, realm lifecycle and chat moderation are documented in the **Admin console and in-game chat** section below. Keep that section and the Recovery Runbook synchronized with verified implementation.
 
 ## Recent hardening completed (source committed; backend CI verified at commit 31660176)
 
