@@ -9,11 +9,11 @@ public sealed class ProductionCalculatorTests
     {
         var result = ProductionCalculator.Calculate(
             TimeSpan.FromMinutes(90), TimeSpan.FromHours(4),
-            foodPerHour: 100.5m, woodPerHour: 20, stonePerHour: 0, goldPerHour: 10,
+            foodPerHour: 100.25m, woodPerHour: 20, stonePerHour: 0, goldPerHour: 10,
             foodRemainder: 0.25m);
 
         Assert.Equal(150, result.Food);
-        Assert.Equal(0, result.Wood);
+        Assert.Equal(30, result.Wood);
         Assert.Equal(0, result.Stone);
         Assert.Equal(15, result.Gold);
         Assert.Equal(0.625m, result.FoodRemainder);
