@@ -141,6 +141,19 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 0001–0022 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
+
+## Admin console and in-game chat — current implementation (2026-12-06)
+
+- The development admin console is served by the API at `/admin/` and maintained in `admin-web/index.html`.
+- Admin bootstrap is environment-variable based: `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no credentials are committed and no production owner account has been provisioned.
+- RBAC roles: owner, administrator, moderator, support and event_manager.
+- Admin identity and audit log endpoints are implemented.
+- Player search is implemented for account email and active character nickname; it is restricted to owner/administrator/support and returns no password hashes or session tokens.
+- Account lock/unlock is implemented for owner/administrator, requires a reason, records an audit event, revokes active sessions when locking, prevents self-lock and refuses to lock owner accounts.
+- In-game world chat and the initial `/help` and permission-checked `/announce` commands are implemented. Alliance chat and additional moderation commands remain pending.
+- The admin panel is still a development console, not a complete operations dashboard. Resource/item grants, player progression editing, server/realm lifecycle, events, analytics, payments and full moderation workflows are not implemented.
+- CI runs 47665978637 and related commits were triggered for the new search and moderation code; verify their final result before treating the changes as validated. CI does not compile Unity or validate the browser UI.
+
 ## Not implemented / planned
 
 - Unity Editor-validated end-to-end playable loop and Windows build.
@@ -151,7 +164,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - T4–T10 troops, final balance and full battle skill system/replay.
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
-- Admin website, RBAC UI, audit workflows, server management and analytics.
+- Complete admin operations dashboard: resource/item grants, progression editing, server/realm management, events, analytics and full moderation workflows.
 - Google/Steam login, email verification, password reset.
 - Production hosting, deployment, monitoring, backups and load/security testing.
 
