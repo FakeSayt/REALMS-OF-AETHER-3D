@@ -276,6 +276,21 @@ researchRoutes.MapPost("/{researchId}/start", async (
 });
 
 
+var immortalRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/immortals")
+    .WithTags("Immortals");
+
+immortalRoutes.MapGet("/", async (
+    Guid characterId, HttpContext context, ImmortalProgressionService immortals,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var roster = await immortals.GetRosterAsync(account.AccountId, characterId, cancellationToken);
+    return roster is null
+        ? Results.NotFound(new { error = "character_not_found" })
+        : Results.Ok(roster);
+});
+
 var trainingRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/training").WithTags("Troop Training");
 
 trainingRoutes.MapGet("/", async (
