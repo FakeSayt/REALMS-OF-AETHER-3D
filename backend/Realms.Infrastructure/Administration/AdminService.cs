@@ -12,6 +12,7 @@ public sealed record AdminItemGrantResult(Guid CharacterId, string ItemId, long 
 public sealed record AdminCastleLevelResult(Guid CharacterId, short PreviousLevel, short NewLevel);
 public sealed record AdminTroopDefinition(string Id, string DisplayName, string TroopClass, short Tier, short BarracksLevelRequired);
 public sealed record AdminTroopGrantResult(Guid CharacterId, string TroopId, long Amount, long NewQuantity, bool AlreadyProcessed);
+public sealed record AdminOwnedUnitProgress(Guid Id, string DefinitionId, string Name, short Level, short Stars, long Experience);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -655,6 +656,150 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         var result = await command.ExecuteScalarAsync(ct);
         return result is long quantity ? quantity
             : throw new InvalidOperationException("Character troop inventory row is missing.");
+    }
+
+
+    public async Task<IReadOnlyList<AdminOwnedUnitProgress>?> GetCharacterImmortalsAsync(
+        Guid characterId, CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using (var exists = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM player_characters WHERE id = @id AND deleted_at IS NULL);
+            """, connection))
+        {
+            exists.Parameters.AddWithValue("id", characterId);
+            if (!(bool)(await exists.ExecuteScalarAsync(ct) ?? false)) return null;
+        }
+        await using var command = new NpgsqlCommand("""
+            SELECT ci.id, definition.id, definition.display_name, ci.level, ci.stars, ci.experience
+              FROM character_immortals ci
+              JOIN immortal_definitions definition ON definition.id = ci.immortal_definition_id
+             WHERE ci.character_id = @character_id
+             ORDER BY ci.acquired_at, definition.display_name;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        var results = new List<AdminOwnedUnitProgress>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            results.Add(new AdminOwnedUnitProgress(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetInt16(3), reader.GetInt16(4), reader.GetInt64(5)));
+        return results;
+    }
+
+    public async Task<IReadOnlyList<AdminOwnedUnitProgress>?> GetCharacterDragonsAsync(
+        Guid characterId, CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using (var exists = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM player_characters WHERE id = @id AND deleted_at IS NULL);
+            """, connection))
+        {
+            exists.Parameters.AddWithValue("id", characterId);
+            if (!(bool)(await exists.ExecuteScalarAsync(ct) ?? false)) return null;
+        }
+        await using var command = new NpgsqlCommand("""
+            SELECT cd.id, definition.id, definition.display_name, cd.level, cd.stars, cd.experience
+              FROM character_dragons cd
+              JOIN dragon_definitions definition ON definition.id = cd.dragon_definition_id
+             WHERE cd.character_id = @character_id
+             ORDER BY cd.acquired_at, definition.display_name;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        var results = new List<AdminOwnedUnitProgress>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            results.Add(new AdminOwnedUnitProgress(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetInt16(3), reader.GetInt16(4), reader.GetInt64(5)));
+        return results;
+    }
+
+    public Task<AdminOwnedUnitProgress> SetImmortalProgressAsync(
+        Guid actorId, Guid characterId, Guid immortalId, short level, short stars,
+        long experience, string reason, CancellationToken ct = default)
+        => SetOwnedUnitProgressAsync(actorId, characterId, immortalId, level, stars,
+            experience, reason, "character_immortals", "immortal_definition_id", "immortal",
+            ct);
+
+    public Task<AdminOwnedUnitProgress> SetDragonProgressAsync(
+        Guid actorId, Guid characterId, Guid dragonId, short level, short stars,
+        long experience, string reason, CancellationToken ct = default)
+        => SetOwnedUnitProgressAsync(actorId, characterId, dragonId, level, stars,
+            experience, reason, "character_dragons", "dragon_definition_id", "dragon",
+            ct);
+
+    private async Task<AdminOwnedUnitProgress> SetOwnedUnitProgressAsync(
+        Guid actorId, Guid characterId, Guid unitId, short level, short stars,
+        long experience, string reason, string tableName, string definitionColumn,
+        string unitType, CancellationToken ct)
+    {
+        if (level is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(level), "Level must be between 1 and 100.");
+        if (stars is < 1 or > 6)
+            throw new ArgumentOutOfRangeException(nameof(stars), "Stars must be between 1 and 6.");
+        if (experience is < 0 or > 1_000_000_000_000)
+            throw new ArgumentOutOfRangeException(nameof(experience), "Experience must be between 0 and 1,000,000,000,000.");
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        // Table and column names are selected only by the two fixed internal wrappers above.
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var owner = new NpgsqlCommand("""
+            SELECT 1 FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            owner.Parameters.AddWithValue("character_id", characterId);
+            if (await owner.ExecuteScalarAsync(ct) is null)
+                throw new KeyNotFoundException("Active character not found.");
+        }
+
+        var sql = $"""
+            SELECT unit.id, unit.{definitionColumn}, definition.display_name,
+                   unit.level, unit.stars, unit.experience
+              FROM {tableName} unit
+              JOIN {(unitType == "immortal" ? "immortal_definitions" : "dragon_definitions")} definition
+                ON definition.id = unit.{definitionColumn}
+             WHERE unit.character_id = @character_id AND unit.id = @unit_id
+             FOR UPDATE OF unit;
+            """;
+        AdminOwnedUnitProgress previous;
+        await using (var read = new NpgsqlCommand(sql, connection, transaction))
+        {
+            read.Parameters.AddWithValue("character_id", characterId);
+            read.Parameters.AddWithValue("unit_id", unitId);
+            await using var reader = await read.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new KeyNotFoundException($"{unitType} not found for this character.");
+            previous = new AdminOwnedUnitProgress(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetInt16(3), reader.GetInt16(4), reader.GetInt64(5));
+        }
+
+        var updateSql = $"""
+            UPDATE {tableName} SET level = @level, stars = @stars, experience = @experience
+             WHERE character_id = @character_id AND id = @unit_id;
+            """;
+        await using (var update = new NpgsqlCommand(updateSql, connection, transaction))
+        {
+            update.Parameters.AddWithValue("level", level);
+            update.Parameters.AddWithValue("stars", stars);
+            update.Parameters.AddWithValue("experience", experience);
+            update.Parameters.AddWithValue("character_id", characterId);
+            update.Parameters.AddWithValue("unit_id", unitId);
+            await update.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, $"player.{unitType}_progress_changed",
+            unitType, unitId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                characterId,
+                previous = new { previous.Level, previous.Stars, previous.Experience },
+                updated = new { level, stars, experience }
+            }), ct);
+        await transaction.CommitAsync(ct);
+        return previous with { Level = level, Stars = stars, Experience = experience };
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
