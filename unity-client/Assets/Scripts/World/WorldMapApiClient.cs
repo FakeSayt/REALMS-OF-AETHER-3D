@@ -151,7 +151,12 @@ namespace RealmsOfAether.Client.World
             if (!IsConfigured()) return;
             var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId) + "/world/marches";
             StartCoroutine(Send("GET", path, null,
-                response => MarchesLoaded?.Invoke(JsonArrayUtility.FromJson<MarchOverviewDto>(response))));
+                response =>
+                {
+                    var wrapped = JsonUtility.FromJson<JsonArrayEnvelope<MarchOverviewDto>>("{\"items\":" + response + "}");
+                    MarchesLoaded?.Invoke(wrapped != null && wrapped.items != null
+                        ? wrapped.items : new MarchOverviewDto[0]);
+                }));
         }
 
         public void LoadMap(int radius = 12)
