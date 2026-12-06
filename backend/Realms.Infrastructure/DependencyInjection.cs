@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<TroopTrainingService>();
         services.AddScoped<TroopAllocationService>();
         services.AddScoped<HospitalService>();
+        services.AddScoped<BattleReportService>();
         return services;
     }
 }
