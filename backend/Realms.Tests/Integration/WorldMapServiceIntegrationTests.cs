@@ -17,6 +17,64 @@ public sealed class WorldMapServiceIntegrationTests
 
 
 
+
+    [Fact]
+    public async Task ChatModeratorCanMuteAndUnmuteAccountWithinRealm()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (moderatorId, moderatorCharacterId, _, realmId) = await CreateCharacterAsync(dataSource);
+        var (targetId, targetCharacterId, _, targetRealmId) = await CreateCharacterAsync(dataSource);
+        Assert.Equal(realmId, targetRealmId);
+
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        await using (var role = new NpgsqlCommand("""
+            INSERT INTO account_admin_roles(account_id, role) VALUES (@account, 'moderator');
+            """, connection))
+        {
+            role.Parameters.AddWithValue("account", moderatorId);
+            Assert.Equal(1, await role.ExecuteNonQueryAsync());
+        }
+
+        var chat = new ChatService(dataSource);
+        var notice = await chat.SendAsync(moderatorId, moderatorCharacterId,
+            $"/mute {targetId} 30 Integration test moderation mute");
+        Assert.NotNull(notice);
+        Assert.Equal("system", notice!.MessageType);
+
+        var muted = await Assert.ThrowsAsync<ChatRequestException>(() =>
+            chat.SendAsync(targetId, targetCharacterId, "This message should be blocked."));
+        Assert.Equal("chat_muted", muted.Code);
+
+        var unmuteNotice = await chat.SendAsync(moderatorId, moderatorCharacterId, $"/unmute {targetId}");
+        Assert.NotNull(unmuteNotice);
+        var sent = await chat.SendAsync(targetId, targetCharacterId, "Mute has been lifted.");
+        Assert.NotNull(sent);
+        Assert.Equal("Mute has been lifted.", sent!.Message);
+
+        await using var verifyConnection = await dataSource.OpenConnectionAsync();
+        await using var muteRow = new NpgsqlCommand("""
+            SELECT muted_until <= now() FROM realm_chat_mutes
+             WHERE realm_id = @realm AND account_id = @target;
+            """, verifyConnection);
+        muteRow.Parameters.AddWithValue("realm", realmId);
+        muteRow.Parameters.AddWithValue("target", targetId);
+        Assert.True((bool)(await muteRow.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Mute row was not retained for audit history.")));
+
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND action IN ('chat.player_muted','chat.player_unmuted')
+               AND target_id = @target;
+            """, verifyConnection);
+        audit.Parameters.AddWithValue("actor", moderatorId);
+        audit.Parameters.AddWithValue("target", targetId.ToString());
+        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     [Fact]
     public async Task AdminTroopGrantUpdatesInventoryAndLedgerExactlyOnce()
     {
