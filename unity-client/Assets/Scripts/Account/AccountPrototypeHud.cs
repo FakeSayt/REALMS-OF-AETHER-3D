@@ -35,6 +35,7 @@ namespace RealmsOfAether.Client
         private string selectedTargetId = "";
         private string selectedMarchId = "";
         private MarchJourneyResponseDto activeJourney;
+        private bool journeyBattleResolved;
         private BattleReportDetailDto latestBattleReport;
 
         private void Awake()
@@ -320,15 +321,24 @@ namespace RealmsOfAether.Client
                     GUILayout.BeginHorizontal();
                     if (GUILayout.Button("Refresh journey"))
                         worldApi?.RefreshJourney(activeJourney.marchId);
-                    GUI.enabled = activeJourney.state == "at_target";
-                    if (GUILayout.Button("Resolve PvE"))
+                    var atTarget = activeJourney.state == "at_target";
+                    if (activeJourney.mission == "hunt" || activeJourney.mission == "attack")
                     {
-                        var target = FindWorldObject(activeJourney.targetObjectId);
-                        if (target != null && target.type == "monster")
-                            worldApi?.ResolveMonster(activeJourney.marchId, target.id, Guid.NewGuid().ToString("N"));
+                        GUI.enabled = atTarget && !journeyBattleResolved;
+                        if (GUILayout.Button("Resolve PvE"))
+                        {
+                            var target = FindWorldObject(activeJourney.targetObjectId);
+                            if (target != null && target.type == "monster")
+                                worldApi?.ResolveMonster(activeJourney.marchId, target.id, Guid.NewGuid().ToString("N"));
+                        }
                     }
-                    if (GUILayout.Button("Gather"))
-                        worldApi?.GatherResources(activeJourney.marchId);
+                    else if (activeJourney.mission == "gather")
+                    {
+                        GUI.enabled = atTarget;
+                        if (GUILayout.Button("Gather"))
+                            worldApi?.GatherResources(activeJourney.marchId);
+                    }
+                    GUI.enabled = atTarget;
                     if (GUILayout.Button("Return"))
                         worldApi?.ReturnMarch(activeJourney.marchId);
                     GUI.enabled = true;
@@ -379,6 +389,7 @@ namespace RealmsOfAether.Client
         {
             characters = value ?? new CharacterDto[0];
             activeJourney = null;
+            journeyBattleResolved = false;
             latestBattleReport = null;
             selectedMarchId = string.Empty;
             selectedTargetId = string.Empty;
@@ -446,6 +457,8 @@ namespace RealmsOfAether.Client
 
         private void OnJourneyUpdated(MarchJourneyResponseDto value)
         {
+            if (value != null && (activeJourney == null || activeJourney.journeyId != value.journeyId))
+                journeyBattleResolved = false;
             activeJourney = value;
             if (value != null)
             {
@@ -500,6 +513,7 @@ namespace RealmsOfAether.Client
         private void OnBattleResolved(BattleReportResponseDto report)
         {
             if (report == null) return;
+            journeyBattleResolved = true;
             message = "Battle report saved. Loading battle result…";
             worldApi?.LoadBattleReport(report.reportId);
         }
