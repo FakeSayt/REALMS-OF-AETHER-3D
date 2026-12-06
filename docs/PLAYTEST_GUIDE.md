@@ -46,7 +46,7 @@ The script finds a Unity Editor installation, generates `Assets/Scenes/WorldMapP
 
 After a successful build, leave the API running, launch the executable, and use the development HUD to register a test account or log in.
 
-After testing, close the game, stop the API with Ctrl+C, then run `\.\scripts\Stop-Local-Playtest.ps1` to stop PostgreSQL while preserving your local test data.
+After testing, close the game, stop the API with Ctrl+C, then run `.\scripts\Stop-Local-Playtest.ps1` to stop PostgreSQL while preserving your local test data.
 
 ## 1. Prepare PostgreSQL
 
