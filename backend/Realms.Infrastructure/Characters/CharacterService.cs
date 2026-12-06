@@ -105,7 +105,8 @@ public sealed class CharacterService(NpgsqlDataSource dataSource)
               FROM realms
              WHERE slug = @slug
                AND status = 'open'
-             LIMIT 1;
+             LIMIT 1
+             FOR SHARE;
             """, connection, transaction))
         {
             realmCommand.Parameters.AddWithValue("slug", normalizedSlug);
