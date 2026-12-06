@@ -73,6 +73,27 @@ public sealed class BattleSimulatorTests
         Assert.Equal(1500, enhancedBackHit.Damage);
     }
 
+
+    [Fact]
+    public void Simulate_AppliesExecuteBonusOnlyAgainstLowHealthTargets()
+    {
+        static BattleSquad Build(string prefix, double bonus)
+        {
+            var immortals = Enumerable.Range(1, 5).Select(i => new BattleUnit(
+                $"{prefix}-immortal-{i}", $"Immortal {i}", 1000, 0, 5000,
+                Row: i <= 3 ? BattleRow.Front : BattleRow.Back,
+                CanTargetBackRow: true,
+                ExecuteDamageBonusPct: bonus)).ToArray();
+            return new BattleSquad(immortals, []);
+        }
+
+        // All targets begin above the execute threshold; subsequent hits may cross it.
+        var defender = Build("d", 0);
+        var baseline = BattleSimulator.Simulate(Build("a", 0), defender);
+        var enhanced = BattleSimulator.Simulate(Build("a", 0.5), defender);
+        Assert.True(enhanced.RoundLog.Sum(x => x.Damage) > baseline.RoundLog.Sum(x => x.Damage));
+    }
+
     [Fact]
     public void Validate_RequiresExactlyFiveImmortals()
     {
