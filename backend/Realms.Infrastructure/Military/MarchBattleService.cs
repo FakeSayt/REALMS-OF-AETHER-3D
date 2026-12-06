@@ -74,6 +74,18 @@ public sealed class MarchBattleService(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
+        await using (var ownership = new NpgsqlCommand("""
+            SELECT 1 FROM player_characters
+             WHERE id = @character_id AND account_id = @account_id AND deleted_at IS NULL;
+            """, connection, transaction))
+        {
+            ownership.Parameters.AddWithValue("character_id", characterId);
+            ownership.Parameters.AddWithValue("account_id", accountId);
+            if (await ownership.ExecuteScalarAsync(cancellationToken) is null)
+                throw new MarchBattleRequestException("attacker_march_not_found",
+                    "Attacking character was not found or is not owned by this account.");
+        }
+
         var existing = await FindMonsterReportAsync(connection, transaction,
             characterId, marchId, monsterObjectId, key, cancellationToken);
         if (existing is not null)
