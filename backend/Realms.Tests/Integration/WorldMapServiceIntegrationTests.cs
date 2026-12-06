@@ -140,6 +140,48 @@ public sealed class WorldMapServiceIntegrationTests
     }
 
     [Fact]
+    public async Task ConcurrentPvpRetryPersistsOneReportAndAppliesEachSideOnce()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (attackerAccount, attackerCharacter, attackerMarch, realmId) =
+            await CreateCharacterAsync(dataSource);
+        var (defenderAccount, defenderCharacter, defenderMarch, defenderRealmId) =
+            await CreateCharacterAsync(dataSource);
+        Assert.Equal(realmId, defenderRealmId);
+
+        var world = new WorldMapService(dataSource);
+        var nodeId = await FindActiveResourceNodeAsync(dataSource, realmId);
+        var attackerJourney = await world.DispatchAsync(attackerAccount, attackerCharacter,
+            attackerMarch, nodeId, "gather", "integration-pvp-attacker-dispatch-005");
+        var defenderJourney = await world.DispatchAsync(defenderAccount, defenderCharacter,
+            defenderMarch, nodeId, "gather", "integration-pvp-defender-dispatch-006");
+        await SetJourneyDueAsync(dataSource, attackerJourney.JourneyId);
+        await SetJourneyDueAsync(dataSource, defenderJourney.JourneyId);
+        Assert.Equal("at_target",
+            (await world.ProcessJourneyAsync(attackerAccount, attackerCharacter, attackerMarch))?.State);
+        Assert.Equal("at_target",
+            (await world.ProcessJourneyAsync(defenderAccount, defenderCharacter, defenderMarch))?.State);
+
+        var battles = new MarchBattleService(dataSource,
+            new BattleReportService(dataSource), new BattleCasualtyService(dataSource));
+        const string key = "integration-pvp-same-command-007";
+        var results = await Task.WhenAll(
+            battles.ResolveAsync(attackerAccount, attackerCharacter, attackerMarch,
+                defenderCharacter, defenderMarch, key),
+            battles.ResolveAsync(attackerAccount, attackerCharacter, attackerMarch,
+                defenderCharacter, defenderMarch, key));
+
+        Assert.Equal(results[0], results[1]);
+        Assert.Equal(1, await CountBattleReportsAsync(dataSource, attackerCharacter, key));
+        Assert.Equal(1, await CountCasualtyApplicationsAsync(dataSource, results[0], attackerCharacter));
+        Assert.Equal(1, await CountCasualtyApplicationsAsync(dataSource, results[0], defenderCharacter));
+    }
+
+    [Fact]
     public async Task MarchCommandRejectsAnIdempotencyKeyReusedForAnotherTarget()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
