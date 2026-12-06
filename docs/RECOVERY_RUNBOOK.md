@@ -118,7 +118,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Castle scripts: unity-client/Assets/Scripts/Castle/
 - World scripts: unity-client/Assets/Scripts/World/
 - Account/session scripts: unity-client/Assets/Scripts/Account/ (AccountApiClient, GameSession, CastleApiClient, AccountPrototypeHud)
-Unity scripts are committed, including AccountApiClient, in-memory GameSession, authenticated world-map client configuration, server-rendered hex map, Immortal HUD, and active March restoration. Editor import, scene generation, API runtime connection and Windows build have not been verified.
+Unity scripts are committed, including AccountApiClient, in-memory GameSession, authenticated world-map client configuration, server-rendered hex map, Immortal HUD, active March restoration, concrete JsonUtility array DTO wrappers, and generated-scene lifecycle wiring. Editor import, scene generation, API runtime connection and Windows build have not been verified.
 
 ### CI and local development
 - Workflow: .github/workflows/backend-ci.yml
