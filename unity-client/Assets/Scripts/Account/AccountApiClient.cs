@@ -60,7 +60,7 @@ namespace RealmsOfAether.Client
     /// </summary>
     public sealed class AccountApiClient : MonoBehaviour
     {
-        [SerializeField] private string apiBaseUrl = "https://localhost:5001";
+        [SerializeField] private string apiBaseUrl = "http://localhost:5000";
 
         public event Action<AuthResponseDto> Authenticated;
         public event Action<RealmDto[]> RealmsLoaded;
