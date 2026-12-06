@@ -5,7 +5,8 @@ namespace Realms.Infrastructure.Administration;
 public sealed record AdminRoleInfo(string Role, DateTimeOffset GrantedAt);
 public sealed record AdminAuditEntry(Guid Id, Guid ActorAccountId, string Action, string TargetType,
     string? TargetId, string Reason, string Details, DateTimeOffset CreatedAt);
-public sealed record AdminPlayerResult(Guid AccountId, string Email, string Status, DateTimeOffset CreatedAt, IReadOnlyList<string> Characters, IReadOnlyList<string> CharacterIds);\npublic sealed record AdminResourceGrantResult(Guid CharacterId, string ResourceType, long Amount, long NewBalance, bool AlreadyProcessed);
+public sealed record AdminPlayerResult(Guid AccountId, string Email, string Status, DateTimeOffset CreatedAt, IReadOnlyList<string> Characters, IReadOnlyList<string> CharacterIds);
+public sealed record AdminResourceGrantResult(Guid CharacterId, string ResourceType, long Amount, long NewBalance, bool AlreadyProcessed);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
