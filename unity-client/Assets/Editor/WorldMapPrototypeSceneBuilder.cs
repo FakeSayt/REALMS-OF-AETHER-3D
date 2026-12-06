@@ -73,6 +73,7 @@ namespace RealmsOfAether.Editor
             var accountApi = hud.AddComponent<AccountApiClient>();
             var worldApi = hud.AddComponent<WorldMapApiClient>();
             var castleApi = hud.AddComponent<CastleApiClient>();
+            var immortalApi = hud.AddComponent<ImmortalApiClient>();
             var serverRenderer = hud.AddComponent<WorldMapRuntimeRenderer>();
             var marchToken = CreatePrimitive("Server March Token", PrimitiveType.Capsule,
                 Vector3.up * 0.6f, new Vector3(0.55f, 0.65f, 0.55f), resource);
@@ -94,6 +95,7 @@ namespace RealmsOfAether.Editor
             SetReference(accountHud, "accountApi", accountApi);
             SetReference(accountHud, "worldApi", worldApi);
             SetReference(accountHud, "castleApi", castleApi);
+            SetReference(accountHud, "immortalApi", immortalApi);
             SetReference(accountHud, "worldRenderer", serverRenderer);
 
             EditorSceneManager.MarkSceneDirty(scene);
