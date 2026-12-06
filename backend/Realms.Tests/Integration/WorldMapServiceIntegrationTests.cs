@@ -205,16 +205,6 @@ public sealed class WorldMapServiceIntegrationTests
             await role.ExecuteNonQueryAsync();
         }
 
-        string targetNickname;
-        await using (var connection = await dataSource.OpenConnectionAsync())
-        await using (var nickname = new NpgsqlCommand(
-            "SELECT nickname FROM player_characters WHERE id = @id;", connection))
-        {
-            nickname.Parameters.AddWithValue("id", targetCharacterId);
-            targetNickname = (string)(await nickname.ExecuteScalarAsync()
-                ?? throw new InvalidOperationException("Target character is missing."));
-        }
-
         var chat = new ChatService(dataSource);
         await chat.SendAsync(moderatorId, moderatorCharacterId,
             $"/mute {targetId} 15 Integration test moderation");
