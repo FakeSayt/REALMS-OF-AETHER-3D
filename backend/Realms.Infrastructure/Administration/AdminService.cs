@@ -17,7 +17,7 @@ public sealed record AdminDragonCatalogEntry(string Id, string Name, string Elem
 public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Role, string Rarity, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
 public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
-public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);
+public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);\npublic sealed record AdminGameEvent(Guid Id, string Slug, string DisplayName, string Description, string EventType, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset CreatedAt);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -1119,6 +1119,144 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         return new AdminImmortalGrantResult(characterId, immortalId, normalizedId, immortalName);
     }
 
+
+
+    public async Task<IReadOnlyList<AdminGameEvent>> GetGameEventsAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, slug, display_name, description, event_type, status,
+                   starts_at, ends_at, created_at
+              FROM game_events ORDER BY starts_at DESC, created_at DESC;
+            """, connection);
+        var events = new List<AdminGameEvent>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            events.Add(new AdminGameEvent(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                reader.GetString(5), reader.GetFieldValue<DateTimeOffset>(6),
+                reader.GetFieldValue<DateTimeOffset>(7), reader.GetFieldValue<DateTimeOffset>(8)));
+        return events;
+    }
+
+    public async Task<AdminGameEvent> CreateGameEventAsync(
+        Guid actorId, string slug, string displayName, string description, string eventType,
+        DateTimeOffset startsAt, DateTimeOffset endsAt, string reason, CancellationToken ct = default)
+    {
+        var normalizedSlug = slug?.Trim().ToLowerInvariant() ?? string.Empty;
+        var name = displayName?.Trim() ?? string.Empty;
+        var details = description?.Trim() ?? string.Empty;
+        var type = eventType?.Trim().ToLowerInvariant() ?? string.Empty;
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(normalizedSlug, "^[a-z0-9][a-z0-9-]{2,63}$"))
+            throw new ArgumentException("Event slug must contain 3–64 lowercase letters, digits or hyphens.", nameof(slug));
+        if (name.Length is < 3 or > 100)
+            throw new ArgumentException("Event name must contain 3–100 characters.", nameof(displayName));
+        if (details.Length > 2000)
+            throw new ArgumentException("Event description cannot exceed 2,000 characters.", nameof(description));
+        if (type is not ("login" or "resource_rush" or "monster_hunt" or "kingdom_war" or "custom"))
+            throw new ArgumentException("Unsupported event type.", nameof(eventType));
+        if (startsAt <= DateTimeOffset.UtcNow || endsAt <= startsAt)
+            throw new ArgumentException("Event must start in the future and end after it starts.", nameof(startsAt));
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        Guid eventId;
+        DateTimeOffset createdAt;
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO game_events(slug, display_name, description, event_type, status,
+                starts_at, ends_at, created_by, updated_by)
+            VALUES (@slug, @name, @description, @type, 'draft',
+                @starts_at, @ends_at, @actor, @actor)
+            RETURNING id, created_at;
+            """, connection, transaction))
+        {
+            insert.Parameters.AddWithValue("slug", normalizedSlug);
+            insert.Parameters.AddWithValue("name", name);
+            insert.Parameters.AddWithValue("description", details);
+            insert.Parameters.AddWithValue("type", type);
+            insert.Parameters.AddWithValue("starts_at", startsAt);
+            insert.Parameters.AddWithValue("ends_at", endsAt);
+            insert.Parameters.AddWithValue("actor", actorId);
+            await using var reader = await insert.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new InvalidOperationException("Event creation returned no row.");
+            eventId = reader.GetGuid(0);
+            createdAt = reader.GetFieldValue<DateTimeOffset>(1);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "event.created",
+            "event", eventId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { slug = normalizedSlug, displayName = name, eventType = type, startsAt, endsAt }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminGameEvent(eventId, normalizedSlug, name, details, type, "draft", startsAt, endsAt, createdAt);
+    }
+
+    public async Task<AdminGameEvent> UpdateGameEventAsync(
+        Guid actorId, Guid eventId, string status, DateTimeOffset startsAt,
+        DateTimeOffset endsAt, string reason, CancellationToken ct = default)
+    {
+        var nextStatus = status?.Trim().ToLowerInvariant() ?? string.Empty;
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (nextStatus is not ("draft" or "scheduled" or "active" or "ended" or "cancelled"))
+            throw new ArgumentException("Unsupported event status.", nameof(status));
+        if (endsAt <= startsAt)
+            throw new ArgumentException("Event end must be after its start.", nameof(endsAt));
+        if (nextStatus == "scheduled" && startsAt <= DateTimeOffset.UtcNow)
+            throw new ArgumentException("A scheduled event must start in the future.", nameof(startsAt));
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        string slug, name, description, eventType, currentStatus;
+        DateTimeOffset createdAt;
+        await using (var read = new NpgsqlCommand("""
+            SELECT slug, display_name, description, event_type, status, created_at
+              FROM game_events WHERE id = @id FOR UPDATE;
+            """, connection, transaction))
+        {
+            read.Parameters.AddWithValue("id", eventId);
+            await using var reader = await read.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new KeyNotFoundException("Event not found.");
+            slug = reader.GetString(0);
+            name = reader.GetString(1);
+            description = reader.GetString(2);
+            eventType = reader.GetString(3);
+            currentStatus = reader.GetString(4);
+            createdAt = reader.GetFieldValue<DateTimeOffset>(5);
+        }
+        var allowed = currentStatus switch
+        {
+            "draft" => nextStatus is "draft" or "scheduled" or "cancelled",
+            "scheduled" => nextStatus is "scheduled" or "active" or "cancelled",
+            "active" => nextStatus is "active" or "ended" or "cancelled",
+            _ => false
+        };
+        if (!allowed)
+            throw new InvalidOperationException($"Event cannot transition from {currentStatus} to {nextStatus}.");
+
+        await using (var update = new NpgsqlCommand("""
+            UPDATE game_events SET status = @status, starts_at = @starts_at, ends_at = @ends_at,
+                   updated_by = @actor, updated_at = now()
+             WHERE id = @id;
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue("status", nextStatus);
+            update.Parameters.AddWithValue("starts_at", startsAt);
+            update.Parameters.AddWithValue("ends_at", endsAt);
+            update.Parameters.AddWithValue("actor", actorId);
+            update.Parameters.AddWithValue("id", eventId);
+            await update.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "event.updated",
+            "event", eventId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { previousStatus = currentStatus, newStatus = nextStatus, startsAt, endsAt }), ct);
+        await transaction.CommitAsync(ct);
+        return new AdminGameEvent(eventId, slug, name, description, eventType, nextStatus, startsAt, endsAt, createdAt);
+    }
 
     public async Task<IReadOnlyList<AdminRealmSummary>> GetRealmsAsync(CancellationToken ct = default)
     {
