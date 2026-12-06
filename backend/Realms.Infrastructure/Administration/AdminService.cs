@@ -13,6 +13,8 @@ public sealed record AdminCastleLevelResult(Guid CharacterId, short PreviousLeve
 public sealed record AdminTroopDefinition(string Id, string DisplayName, string TroopClass, short Tier, short BarracksLevelRequired);
 public sealed record AdminTroopGrantResult(Guid CharacterId, string TroopId, long Amount, long NewQuantity, bool AlreadyProcessed);
 public sealed record AdminOwnedUnitProgress(Guid Id, string DefinitionId, string Name, short Level, short Stars, long Experience);
+public sealed record AdminDragonCatalogEntry(string Id, string Name, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
+public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -868,6 +870,120 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             }), ct);
         await transaction.CommitAsync(ct);
         return previous with { Level = level, Stars = stars, Experience = experience };
+    }
+
+
+    public async Task<IReadOnlyList<AdminDragonCatalogEntry>> GetDragonCatalogAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, display_name, element, base_attack, base_defense, base_health
+              FROM dragon_definitions ORDER BY display_name;
+            """, connection);
+        var results = new List<AdminDragonCatalogEntry>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            results.Add(new AdminDragonCatalogEntry(reader.GetString(0), reader.GetString(1),
+                reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5)));
+        return results;
+    }
+
+    public async Task<AdminDragonGrantResult> GrantDragonAsync(
+        Guid actorId, Guid characterId, string definitionId, string idempotencyKey,
+        string reason, CancellationToken ct = default)
+    {
+        var normalizedId = definitionId?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedId.Length is < 3 or > 64
+            || !System.Text.RegularExpressions.Regex.IsMatch(normalizedId, "^[a-z0-9][a-z0-9_-]*$"))
+            throw new ArgumentException("Invalid Dragon definition ID.", nameof(definitionId));
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100)
+            throw new ArgumentException("Idempotency key must contain 8 to 100 characters.", nameof(idempotencyKey));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+        var ledgerKey = $"admin-dragon-grant:{actorId:N}:{characterId:N}:{key}";
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var owner = new NpgsqlCommand("""
+            SELECT 1 FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            owner.Parameters.AddWithValue("character_id", characterId);
+            if (await owner.ExecuteScalarAsync(ct) is null)
+                throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT grant.character_id, grant.dragon_id, grant.dragon_definition_id,
+                   definition.display_name, grant.reason
+              FROM admin_dragon_grants grant
+              JOIN dragon_definitions definition ON definition.id = grant.dragon_definition_id
+             WHERE grant.idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId
+                    && reader.GetString(2) == normalizedId
+                    && reader.GetString(4) == cleanReason;
+                var result = new AdminDragonGrantResult(reader.GetGuid(0), reader.GetGuid(1),
+                    reader.GetString(2), reader.GetString(3), true);
+                await reader.CloseAsync();
+                if (!same)
+                    throw new InvalidOperationException("This idempotency key was already used for a different Dragon grant.");
+                await transaction.CommitAsync(ct);
+                return result;
+            }
+        }
+
+        string dragonName;
+        await using (var definition = new NpgsqlCommand("""
+            SELECT display_name FROM dragon_definitions WHERE id = @id;
+            """, connection, transaction))
+        {
+            definition.Parameters.AddWithValue("id", normalizedId);
+            dragonName = (string)(await definition.ExecuteScalarAsync(ct)
+                ?? throw new KeyNotFoundException("Dragon definition not found."));
+        }
+
+        Guid dragonId;
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO character_dragons(character_id, dragon_definition_id)
+            VALUES (@character_id, @definition_id)
+            RETURNING id;
+            """, connection, transaction))
+        {
+            insert.Parameters.AddWithValue("character_id", characterId);
+            insert.Parameters.AddWithValue("definition_id", normalizedId);
+            dragonId = (Guid)(await insert.ExecuteScalarAsync(ct)
+                ?? throw new InvalidOperationException("Dragon grant returned no unit ID."));
+        }
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO admin_dragon_grants
+                (character_id, dragon_id, dragon_definition_id, granted_by, reason, idempotency_key)
+            VALUES (@character_id, @dragon_id, @definition_id, @actor, @reason, @key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("dragon_id", dragonId);
+            ledger.Parameters.AddWithValue("definition_id", normalizedId);
+            ledger.Parameters.AddWithValue("actor", actorId);
+            ledger.Parameters.AddWithValue("reason", cleanReason);
+            ledger.Parameters.AddWithValue("key", ledgerKey);
+            await ledger.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "player.dragon_granted",
+            "dragon", dragonId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { characterId, definitionId = normalizedId, idempotencyKey = key }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminDragonGrantResult(characterId, dragonId, normalizedId, dragonName);
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
