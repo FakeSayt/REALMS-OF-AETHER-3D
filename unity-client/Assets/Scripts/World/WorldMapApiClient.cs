@@ -3,6 +3,7 @@ using System.Collections;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using RealmsOfAether.Client;
 
 namespace RealmsOfAether.Client.World
 {
@@ -120,6 +121,18 @@ namespace RealmsOfAether.Client.World
             baseUrl = (apiBaseUrl ?? string.Empty).TrimEnd('/');
             characterId = activeCharacterId;
             accessToken = bearerToken;
+        }
+
+        public bool ConfigureFromSession()
+        {
+            if (!GameSession.IsAuthenticated || string.IsNullOrWhiteSpace(GameSession.ActiveCharacterId))
+            {
+                RequestFailed?.Invoke("Log in and select a character before connecting the world map.");
+                return false;
+            }
+
+            Configure(GameSession.ApiBaseUrl, GameSession.ActiveCharacterId, GameSession.AccessToken);
+            return true;
         }
 
         public void LoadMap(int radius = 12)
