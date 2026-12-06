@@ -194,6 +194,8 @@ Mutes are scoped to the current realm, automatically expire, block further chat 
 
 - The owner-only admin role panel can assign/revoke admin roles, inspect assigned roles, and prevents removing the final owner. Immortal/Dragon grant and progression tools are available to owner/administrator.
 
+- The admin console can list/create realms and change status. New realms start as `planned`; `maintenance` blocks new character creation but does not yet suspend existing sessions. Populated realms cannot be closed, and the last open realm cannot be taken offline.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
