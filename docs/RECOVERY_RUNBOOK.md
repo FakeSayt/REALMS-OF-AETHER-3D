@@ -102,6 +102,7 @@ Apply in ascending order to a new disposable/local DB:
 - 0021 audited/idempotent Immortal skill upgrade history
 - 0022 exact-once Immortal battle experience ledger
 - 0023 admin RBAC, append-only audit log and realm chat
+- 0024 item catalog, per-character inventory and item transaction ledger
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
@@ -117,8 +118,9 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - API-hosted development console: `/admin/`; source page: `admin-web/index.html`.
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), world chat, `/help`, role-gated `/announce`.
-- Not yet implemented: resource/item grants, player progression edits, realm lifecycle tools, events, analytics, full moderation and alliance chat.
-- Latest backend CI run: 47665978637, commit 6fa7f3664e380ad02f218184928846b89013a28b, success (migrations, schema check, .NET Release build and tests). This does not compile Unity or verify the web UI in a real browser.
+- Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, audit and idempotency. Resource/item grants and custom item creation require owner/administrator; player search supports owner/administrator/support.
+- Item effects/consumption are not wired into gameplay. Not yet implemented: player progression edits, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
+- Latest backend CI run: 47666709939, commit 7f2adf62e5180f6573651514623747b347f3c852, success: migrations 0001–0024, schema smoke checks, .NET Release build and all 50 tests. This does not compile Unity or verify the web UI in a real browser.
 
 ### Unity
 - Project: unity-client/
@@ -133,7 +135,7 @@ Unity scripts are committed, including AccountApiClient, in-memory GameSession, 
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest verified backend CI success: run 47659405887, commit 31660176a0c2b573d12bf40317989ea992d5a20c. It applied migrations 0001–0022 to disposable PostgreSQL 17, passed the Release build and all 48 tests:
+- Latest verified backend CI success: run 47666709939, commit 7f2adf62e5180f6573651514623747b347f3c852. It applied migrations 0001–0024 to disposable PostgreSQL 17, passed schema smoke checks and Release build, and all 50 tests passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47659405887
   This workflow validates backend/database paths only; it does not compile Unity. The latest Unity scripts/build-helper commits have not been compiled or run in Unity Editor.
 
@@ -147,6 +149,7 @@ Always check for a newer run.
 - Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
 
 - Migration 0023: `database/migrations/0023_admin_rbac_and_chat.sql` adds RBAC role assignments, admin audit log and realm chat messages.
+- Migration 0024: `database/migrations/0024_item_inventory_and_ledger.sql` adds the item catalog, 10 seeded items, per-character inventory, initialization trigger and item transaction ledger.
 - Admin services: `backend/Realms.Infrastructure/Administration/`; chat service: `backend/Realms.Infrastructure/Chat/ChatService.cs`.
 - API admin endpoints: `GET /api/v1/admin/me`, `GET /api/v1/admin/audit`.
 - API chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`.
