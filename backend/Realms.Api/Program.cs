@@ -365,6 +365,29 @@ hospitalRoutes.MapPost("/heal", async (
 
 var battleRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/battles").WithTags("Battle Reports");
 
+battleRoutes.MapPost("/resolve", async (
+    Guid characterId, ResolveMarchBattleRequest request, HttpContext context,
+    MarchBattleService battles, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        var reportId = await battles.ResolveAsync(account.AccountId, characterId,
+            request.AttackerMarchId, request.DefenderCharacterId, request.DefenderMarchId,
+            request.IdempotencyKey, cancellationToken);
+        return Results.Ok(new { reportId });
+    }
+    catch (MarchBattleRequestException exception)
+    {
+        var status = exception.Code.EndsWith("_not_found", StringComparison.Ordinal)
+            ? StatusCodes.Status404NotFound
+            : exception.Code is "different_realm" or "incomplete_formation" or "invalid_formation"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 battleRoutes.MapGet("/", async (
     Guid characterId, HttpContext context, BattleReportService reports,
     int? limit, CancellationToken cancellationToken) =>
@@ -391,4 +414,4 @@ internal sealed record AuthResponse(
     string AccessToken,
     DateTimeOffset ExpiresAt);
 
-internal sealed record StartHealingRequest(string TroopId, long Quantity, string IdempotencyKey);
+internal sealed record StartHealingRequest(string TroopId, long Quantity, string IdempotencyKey);\ninternal sealed record ResolveMarchBattleRequest(Guid AttackerMarchId, Guid DefenderCharacterId, Guid DefenderMarchId, string IdempotencyKey);
