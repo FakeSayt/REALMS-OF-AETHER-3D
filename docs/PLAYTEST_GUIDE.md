@@ -62,14 +62,14 @@ PowerShell:
 
 ```powershell
 $env:REALMS_DATABASE = "Host=localhost;Port=5432;Database=realms_dev;Username=realms_dev;Password=CHANGE_ME"
-dotnet run --project backend/Realms.Api --urls http://localhost:5000
+dotnet run --project backend/Realms.Api --urls http://0.0.0.0:5000
 ```
 
 Bash:
 
 ```bash
 export REALMS_DATABASE='Host=localhost;Port=5432;Database=realms_dev;Username=realms_dev;Password=CHANGE_ME'
-dotnet run --project backend/Realms.Api --urls http://localhost:5000
+dotnet run --project backend/Realms.Api --urls http://0.0.0.0:5000
 ```
 
 Check `http://localhost:5000/health`. Keep the API process running while testing Unity.
@@ -92,7 +92,7 @@ The editor generator creates an offline greybox hex world, camera, materials, ru
 4. Create a character, or select an existing one.
 5. The HUD loads the character's castle, Immortal roster, world map, and March slots. If a March was already travelling, it automatically reloads that journey.
 
-If Unity runs on another computer, replace `localhost` with the development machine's reachable LAN address and ensure the API is listening on that interface. Do not expose a development API publicly without proper TLS, firewall rules, and deployment hardening.
+The API command binds to all local interfaces so another device on the same trusted LAN can connect. In Unity, replace `localhost` with the development machine's LAN IP (for example `http://192.168.x.x:5000`). Allow the port only on the trusted private network. Do not expose this development API publicly; it uses plain HTTP and is not production-hardened.
 
 ## 5. Try the gameplay loop
 
