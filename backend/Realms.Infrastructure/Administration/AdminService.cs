@@ -18,7 +18,8 @@ public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, str
 public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Role, string Rarity, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
 public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);
-public sealed record AdminAnalyticsSnapshot(long TotalAccounts, long ActiveAccounts, long ActiveCharacters, long OpenRealms, long ChatMessagesLast24Hours, long AdminActionsLast24Hours, DateTimeOffset GeneratedAt);\npublic sealed record AdminGameEvent(Guid Id, string Slug, string DisplayName, string Description, string EventType, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset CreatedAt);
+public sealed record AdminAnalyticsSnapshot(long TotalAccounts, long ActiveAccounts, long ActiveCharacters, long OpenRealms, long ChatMessagesLast24Hours, long AdminActionsLast24Hours, DateTimeOffset GeneratedAt);
+public sealed record AdminGameEvent(Guid Id, string Slug, string DisplayName, string Description, string EventType, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset CreatedAt);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
