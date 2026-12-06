@@ -7,6 +7,8 @@ public sealed record AdminAuditEntry(Guid Id, Guid ActorAccountId, string Action
     string? TargetId, string Reason, string Details, DateTimeOffset CreatedAt);
 public sealed record AdminPlayerResult(Guid AccountId, string Email, string Status, DateTimeOffset CreatedAt, IReadOnlyList<string> Characters, IReadOnlyList<string> CharacterIds);
 public sealed record AdminResourceGrantResult(Guid CharacterId, string ResourceType, long Amount, long NewBalance, bool AlreadyProcessed);
+public sealed record AdminItemDefinition(string Id, string DisplayName, string Description, string ItemType, long MaxStack, bool IsActive);
+public sealed record AdminItemGrantResult(Guid CharacterId, string ItemId, long Amount, long NewQuantity, bool AlreadyProcessed);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -248,6 +250,198 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         var result = await command.ExecuteScalarAsync(ct);
         return result is long balance ? balance
             : throw new InvalidOperationException("Character resource wallet is incomplete.");
+    }
+
+
+    public async Task<IReadOnlyList<AdminItemDefinition>> GetItemCatalogAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT id, display_name, description, item_type, max_stack, is_active
+              FROM item_definitions ORDER BY item_type, display_name;
+            """, connection);
+        var items = new List<AdminItemDefinition>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            items.Add(new AdminItemDefinition(reader.GetString(0), reader.GetString(1),
+                reader.GetString(2), reader.GetString(3), reader.GetInt64(4), reader.GetBoolean(5)));
+        return items;
+    }
+
+    public async Task<AdminItemDefinition> CreateItemDefinitionAsync(
+        Guid actorId, string itemId, string displayName, string description,
+        string itemType, long maxStack, string reason, CancellationToken ct = default)
+    {
+        var id = itemId?.Trim().ToLowerInvariant() ?? string.Empty;
+        var name = displayName?.Trim() ?? string.Empty;
+        var details = description?.Trim() ?? string.Empty;
+        var type = itemType?.Trim().ToLowerInvariant() ?? string.Empty;
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9][a-z0-9_-]{2,63}$"))
+            throw new ArgumentException("Item ID must be 3–64 lowercase letters, digits, '_' or '-'.", nameof(itemId));
+        if (name.Length is < 3 or > 80 || details.Length > 500)
+            throw new ArgumentException("Display name must be 3–80 characters and description at most 500.", nameof(displayName));
+        if (type is not ("speedup" or "protection" or "teleport" or "experience" or "resource_pack" or "misc"))
+            throw new ArgumentException("Unsupported item type.", nameof(itemType));
+        if (maxStack is < 1 or > 1_000_000_000)
+            throw new ArgumentOutOfRangeException(nameof(maxStack));
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var exists = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM item_definitions WHERE id = @id);", connection, transaction))
+        {
+            exists.Parameters.AddWithValue("id", id);
+            if ((bool)(await exists.ExecuteScalarAsync(ct) ?? false))
+                throw new InvalidOperationException("An item with this ID already exists.");
+        }
+
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO item_definitions (id, display_name, description, item_type, max_stack)
+            VALUES (@id, @name, @description, @type, @max_stack);
+            """, connection, transaction))
+        {
+            insert.Parameters.AddWithValue("id", id);
+            insert.Parameters.AddWithValue("name", name);
+            insert.Parameters.AddWithValue("description", details);
+            insert.Parameters.AddWithValue("type", type);
+            insert.Parameters.AddWithValue("max_stack", maxStack);
+            await insert.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "items.definition_created",
+            "item", id, cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { displayName = name, itemType = type, maxStack }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminItemDefinition(id, name, details, type, maxStack, true);
+    }
+
+    public async Task<AdminItemGrantResult> GrantItemsAsync(
+        Guid actorId, Guid characterId, string itemId, long amount,
+        string idempotencyKey, string reason, CancellationToken ct = default)
+    {
+        var id = itemId?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9][a-z0-9_-]{2,63}$"))
+            throw new ArgumentException("Invalid item ID.", nameof(itemId));
+        if (amount < 1 || amount > 1_000_000)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Grant amount must be between 1 and 1,000,000.");
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100)
+            throw new ArgumentException("Idempotency key must contain 8 to 100 characters.", nameof(idempotencyKey));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+        var ledgerKey = $"admin-item-grant:{actorId:N}:{characterId:N}:{key}";
+        var ledgerReason = $"admin_item_grant:{cleanReason}";
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var character = new NpgsqlCommand("""
+            SELECT id FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            character.Parameters.AddWithValue("character_id", characterId);
+            if (await character.ExecuteScalarAsync(ct) is null)
+                throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT character_id, item_id, delta, reason
+              FROM item_transactions WHERE idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId && reader.GetString(1) == id
+                    && reader.GetInt64(2) == amount && reader.GetString(3) == ledgerReason;
+                await reader.CloseAsync();
+                if (!same)
+                    throw new InvalidOperationException("This idempotency key was already used for a different item grant.");
+                var existing = await ReadItemQuantityAsync(connection, transaction, characterId, id, ct);
+                await transaction.CommitAsync(ct);
+                return new AdminItemGrantResult(characterId, id, amount, existing, true);
+            }
+        }
+
+        long maxStack;
+        await using (var definition = new NpgsqlCommand("""
+            SELECT max_stack FROM item_definitions WHERE id = @id AND is_active = TRUE;
+            """, connection, transaction))
+        {
+            definition.Parameters.AddWithValue("id", id);
+            var result = await definition.ExecuteScalarAsync(ct);
+            if (result is not long value)
+                throw new KeyNotFoundException("Active item definition not found.");
+            maxStack = value;
+        }
+
+        await using (var ensure = new NpgsqlCommand("""
+            INSERT INTO character_items (character_id, item_id, quantity)
+            VALUES (@character_id, @item_id, 0)
+            ON CONFLICT (character_id, item_id) DO NOTHING;
+            """, connection, transaction))
+        {
+            ensure.Parameters.AddWithValue("character_id", characterId);
+            ensure.Parameters.AddWithValue("item_id", id);
+            await ensure.ExecuteNonQueryAsync(ct);
+        }
+        var current = await ReadItemQuantityAsync(connection, transaction, characterId, id, ct);
+        if (current > maxStack - amount)
+            throw new InvalidOperationException($"Item stack limit is {maxStack}.");
+        var updated = current + amount;
+
+        await using (var update = new NpgsqlCommand("""
+            UPDATE character_items SET quantity = @quantity, updated_at = now()
+             WHERE character_id = @character_id AND item_id = @item_id;
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue("quantity", updated);
+            update.Parameters.AddWithValue("character_id", characterId);
+            update.Parameters.AddWithValue("item_id", id);
+            await update.ExecuteNonQueryAsync(ct);
+        }
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO item_transactions
+                (character_id, item_id, delta, reason, reference_id, idempotency_key)
+            VALUES (@character_id, @item_id, @delta, @reason, @actor, @key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("item_id", id);
+            ledger.Parameters.AddWithValue("delta", amount);
+            ledger.Parameters.AddWithValue("reason", ledgerReason);
+            ledger.Parameters.AddWithValue("actor", actorId);
+            ledger.Parameters.AddWithValue("key", ledgerKey);
+            await ledger.ExecuteNonQueryAsync(ct);
+        }
+        await WriteAuditAsync(connection, transaction, actorId, "player.items_granted",
+            "character", characterId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { itemId = id, amount, idempotencyKey = key }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminItemGrantResult(characterId, id, amount, updated, false);
+    }
+
+    private static async Task<long> ReadItemQuantityAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid characterId,
+        string itemId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT quantity FROM character_items
+             WHERE character_id = @character_id AND item_id = @item_id
+             FOR UPDATE;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("item_id", itemId);
+        var result = await command.ExecuteScalarAsync(ct);
+        return result is long quantity ? quantity
+            : throw new InvalidOperationException("Character item inventory is incomplete.");
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
