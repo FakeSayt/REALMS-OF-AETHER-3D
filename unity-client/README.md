@@ -16,7 +16,7 @@ The HUD currently displays clearly labelled preview values. It is not connected 
 
 The world-map scene generator creates a pointy-top axial hex field, terrain variations, a player castle, neutral monster markers, resource nodes, and ruins. The camera supports right-mouse orbit, middle-mouse pan, and wheel zoom. `HexWorldLayout` is the shared coordinate conversion used for tile and marker placement.
 
-This is a local visual prototype only. It does not yet request map objects from the backend or animate server journeys; the authenticated world-map and March travel API has been implemented separately and Unity networking is the next integration step. Generated scene, mesh, and material assets are created by the Unity Editor menu command and must be saved/committed from Unity if they are to appear in the repository.
+The scene generator creates a local greybox preview and also attaches the authenticated account HUD, server map renderer, March API client, and March journey token binding. After login and character selection, the HUD loads the character's server map and March slots. It can dispatch hunt/gather/scout missions, refresh journeys, resolve monster battles at the destination, gather resources, and return Marches. Generated scene, mesh, and material assets are created by the Unity Editor menu command and must be saved/committed from Unity if they are to appear in the repository.
 
 
 ## Connecting the Unity world map to the backend
@@ -44,3 +44,8 @@ The client scripts are committed, but no Unity Editor import, scene generation, 
 ## Immortal roster API client
 
 `Assets/Scripts/Account/ImmortalApiClient.cs` loads the authenticated character's server-authoritative Immortal roster from `GET /api/v1/characters/{characterId}/immortals` and submits skill upgrades to `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade`. The upgrade method accepts a caller-supplied idempotency key; reuse that same key when retrying the same command after a timeout. It exposes roster-loaded, skill-upgrade-completed and request-failed events for a future roster screen. This script has not yet been imported or exercised in Unity Editor.
+
+
+## Local playtest
+
+See [docs/PLAYTEST_GUIDE.md](../docs/PLAYTEST_GUIDE.md) for PostgreSQL migration, API startup, Unity scene generation, login, and the first gameplay loop. The current build is a development vertical slice: Unity Editor compilation and Windows build validation are still outstanding.
