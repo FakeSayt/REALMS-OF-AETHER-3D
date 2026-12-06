@@ -8,8 +8,8 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0026 committed.
-- Latest backend CI: run 47668063304, commit e35d655d83cb29d5d8f2b5bfa0d28ce65600e546, completed successfully: migrations 0001–0026 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 56 tests passed. Integration coverage includes resource/item/troop grants, Castle and Immortal/Dragon progression editing, chat mute/unmute, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
+- Database migrations: 0001–0028 committed.
+- Latest backend CI: run 47668548998, commit d040f516af1036c7c4243d836ae9345252d69c22, completed successfully: migrations 0001–0028 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 57 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -139,7 +139,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Database migrations
 
-0001–0026 are listed in [database/README.md](../database/README.md). Migration 0023 adds admin RBAC, audit log and realm chat; 0024 item catalog/inventory; 0025 troop inventory ledger; 0026 timed realm chat mutes. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+0001–0028 are listed in [database/README.md](../database/README.md). Migrations 0023–0028 add admin RBAC/audit/chat, item and troop ledgers, realm chat mutes, and audited Immortal/Dragon grants. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
 
 ## Admin console and in-game chat — current implementation (2026-12-06)
@@ -157,8 +157,10 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Castle level editing is implemented for owner/administrator: it updates the character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
 - Immortal and Dragon admin roster endpoints list owned unit IDs and current level/stars/XP. Owner/administrator can edit level (1–100), stars (1–6) and XP (0–1,000,000,000,000); each change is transactional and audited.
 - Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
-- The admin panel is still a development console, not a complete operations dashboard. Troop allocation editing, reward bundles, additional role management, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
-- GitHub Actions run 47668063304 (commit e35d655d83cb29d5d8f2b5bfa0d28ce65600e546) completed successfully: migrations 0001–0026, schema smoke checks, .NET Release build and all 56 tests passed. CI does not compile Unity or validate the browser UI.
+- Owner-only role management is implemented with audited grant/revoke operations, idempotent revocation and protection against removing the final owner.
+- Admins can grant Immortals and Dragons from their catalogs with idempotency ledgers; roster endpoints expose IDs and current stats, and owner/administrator can edit level, stars and XP.
+- The admin panel is still a development console, not a complete operations dashboard. Troop allocation editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
+- GitHub Actions run 47668548998 (commit d040f516af1036c7c4243d836ae9345252d69c22) completed successfully: migrations 0001–0028, schema smoke checks, .NET Release build and all 57 tests passed. CI does not compile Unity or validate the browser UI.
 
 
 ## Not implemented / planned
