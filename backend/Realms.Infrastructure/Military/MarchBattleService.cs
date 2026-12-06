@@ -134,7 +134,7 @@ public sealed class MarchBattleService(
             await transaction.CommitAsync(cancellationToken);
             await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
             if (existing.Value.Winner == "attacker")
-                await GrantMonsterRewardsAsync(characterId, monsterObjectId, reportId, cancellationToken);
+                await GrantMonsterRewardsAsync(characterId, monsterObjectId, existing.Value.ReportId, cancellationToken);
             return existing.Value.ReportId;
         }
 
