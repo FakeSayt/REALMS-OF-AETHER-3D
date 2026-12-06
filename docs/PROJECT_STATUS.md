@@ -1,123 +1,123 @@
 # REALMS OF AETHER 3D — Project Status
 
-Last updated: 2026-12-06
+Last verified: 2026-12-06
+Repository: https://github.com/FakeSayt/REALMS-OF-AETHER-3D
+Canonical plan: [MASTER_GAME_PLAN.md](MASTER_GAME_PLAN.md)
+Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
-## Milestone 0 — Repository foundation
+## Status summary
 
-- [x] Confirm repository and default branch
-- [x] Initialize project README
-- [x] Add architecture and development conventions
-- [x] Add .NET 10 backend solution structure
-- [x] Add initial ASP.NET Core health endpoint
-- [x] Add core resource value objects and unit test cases
-- [x] Add PostgreSQL migrations 0001–0010 for accounts, characters, resources, castle, troop training, Immortals, dragons, Marches, bearer sessions, and production
-- [x] Add building upgrade and troop training quote calculators with test cases
-- [x] Add transactional troop training service with resource debits, one active queue, barracks unlock checks, research speed bonuses, completion history, and idempotency
-- [x] Add authenticated troop training state/start API routes
-- [x] Add March formation validator and test cases
-- [x] Add Unity 6 project skeleton, camera controller, HUD, and castle scene generator
-- [x] Add Npgsql infrastructure project and email/password account authentication endpoints
-- [x] Add local PostgreSQL Docker Compose configuration
-- [x] Add account logout/session revocation, login rate limiting, and database readiness probe
-- [x] Add realm discovery and account-owned character create/list/select endpoints
-- [x] Add backend GitHub Actions build/test workflow
-- [x] Pass GitHub Actions .NET 10 restore, Release build, and automated tests
-- [x] Pass CI again after adding realm and character endpoints
-- [x] Pass CI after adding economy production calculations, castle API, and construction service
-- [x] Execute all PostgreSQL migrations 0001–0008 against a disposable PostgreSQL 17 service in GitHub Actions
-- [x] Execute migrations 0001–0009 against PostgreSQL 17 in GitHub Actions
-- [x] Verify migrations 0001–0010 and character initialization smoke tests in GitHub Actions
-- [ ] Verify troop training service/API build and tests in GitHub Actions
-- [ ] Open the Unity project and generate/save the prototype scene
+- Backend source: substantial first vertical slice implemented.
+- Database migrations: 0001–0017 committed.
+- CI: run 47598387349, commit caed7dc2, success. It applied migrations 0001–0017 to disposable PostgreSQL 17, ran the character initialization smoke test, restored .NET dependencies, built Release and ran automated tests.
+- Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
+- Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
-## Confirmed game decisions
+Important distinction: CI success verifies the tested commit and pipeline. It does not prove production deployment, live service operation, Unity runtime behavior or complete end-to-end gameplay.
 
-- Engine: Unity 6
-- Initial platform: Windows 10/11 PC
-- Genre: persistent fantasy kingdom strategy with PvE and PvP
-- Visual direction: semi-realistic stylized fantasy with subtle anime influence
-- Combat: server-authoritative automated simulation with 3D client replay
-- March formation: 5 Immortals (3 front, 2 back), one dragon, and troops
-- Target default: 5 Marches, with unlock progression to be balanced
-- Castle/building maximum level: 50
-- Construction queues: 3
-- Research: one parallel research queue
-- Offline production: capped by Warehouse level
-- Economy: slow progression; fair free-to-play, purchases primarily convenience and cosmetics
-- Characters: maximum 3 per account per realm; independent character economies
-- Login: email/password, Google, and Steam
-- Shop: website for registered players; PayPal.Me payments manually verified by an administrator; no PayPal API integration configured
+## Confirmed product decisions
 
-## Major systems
+- Unity 6; Windows 10/11 PC first.
+- Semi-realistic stylized fantasy with subtle anime influence.
+- Hybrid PvE/PvP with server-authoritative automated combat.
+- March: exactly five Immortals (3 front, 2 back), one dragon and troops.
+- Target five March slots, progression unlocks.
+- Castle/building cap 50; three construction queues; one parallel research queue.
+- Fixed building slots; online/offline production; Warehouse-based offline cap.
+- Slow progression and fair F2P; purchases mainly convenience/cosmetics, no exclusive paid combat power.
+- Twenty fixed buildings; see master plan.
+- Email/password initial auth; Google/Steam planned.
+- Maximum three active characters per account per realm; independent economies.
+- Player website shop with manual PayPal.Me verification; no PayPal API configured.
+- Full admin role and operations model planned.
 
-1. Accounts, authentication, realms, and characters
-2. Castle, buildings, economy, and research
-3. Barracks, troop training, garrisons, and hospital
-4. Immortals, dragons, equipment, and March formations
-5. Battle simulation, reports, and replay events
-6. World map, monsters, bosses, PvE, and PvP
-7. Alliances, diplomacy, kingdoms, provinces, wars, and sieges
-8. Seasons, rankings, and world events
-9. Player website and manual-payment shop
-10. Administrator panel, roles, audit history, and operations
+## Implemented in source
 
-## Implementation status
+### Backend and accounts
+- .NET 10 solution with API, Core, Infrastructure and Tests.
+- ASP.NET Core API, Npgsql, PostgreSQL integration and health/readiness endpoints.
+- Email/password register/login/logout; Identity password hashing; random bearer sessions stored as SHA-256 token hashes; 14-day expiry; logout revocation.
+- Authentication rate limit of 10 requests/minute/IP.
+- Realm discovery and account-owned character create/list/select.
+- Three active characters per account per realm enforced by database.
 
-Committed to the repository:
-- Project README and development rules
-- Technical architecture and first-playable vertical-slice plan
-- .NET 10 solution with API, Core, Infrastructure, and Tests projects
-- ASP.NET Core root and health endpoints
-- PostgreSQL Npgsql data source registration
-- Email/password registration and login endpoints
-- Logout endpoint with per-session revocation
-- Per-IP rate limiting on authentication endpoints
-- Database readiness probe separate from process liveness
-- ASP.NET Core Identity password hashing
-- Random bearer sessions with only SHA-256 token hashes stored in PostgreSQL
-- Authenticated account identity endpoint
-- Public open-realm discovery endpoint
-- Authenticated character list, creation, and selection endpoints
-- Database-enforced limit of three active characters per account per realm
-- PostgreSQL migrations 0001–0010, including production cursors, starting resources, four Academy research branches, research queues/history, and backfill for existing characters
-- Local PostgreSQL 17 Docker Compose service and backend setup instructions
-- Immutable resource wallet and resource cost domain models
-- Warehouse-capped offline production calculator with fractional carry and automated tests
-- Server-authoritative castle state endpoint with production accrual and due-construction completion
-- Transactional building upgrades using three construction slots, server-calculated costs/durations, resource ledger entries, and idempotency keys
-- Initial character resource grant recorded in the resource transaction ledger
-- Authenticated castle API routes for reading resources/buildings/queues and starting upgrades
-- Academy research calculator and unit tests
-- Twenty research technologies across economy, military, defense, and dragon branches
-- Transactional Academy research service with one parallel queue, prerequisite checks, server-side costs/durations, resource ledger entries, completion history, and idempotent commands
-- Transactional troop training service with one active queue, barracks tier checks, research speed bonuses, server-side resource costs, automatic completion into troop inventory, history, and idempotency
-- Authenticated API routes for viewing troop inventories/training queue and starting troop training
-- Authenticated API routes for viewing research progress and starting research
-- Building upgrade and troop training quote calculators
-- March formation model and validator
-- Unit test cases for wallet, building upgrades, troop training, and formation ownership/uniqueness
-- Unity 6 project skeleton, prototype camera and HUD scripts, and an editor menu command that generates a greybox castle scene
+### Castle, economy and research
+- Resource domain models and production/building calculators.
+- Warehouse-capped offline production calculation and fractional carry.
+- Castle state, fixed building slots, transactional upgrades, three queues, resource ledger and idempotency.
+- Academy with 20 starter research definitions in four branches, one queue, prerequisites, server-side cost/duration and completion history.
 
-Not yet verified:
-- GitHub Actions successfully completed .NET restore, Release build, and all current automated tests for the authentication milestone. Character and realm API additions also passed GitHub Actions restore, Release build, and automated tests.
-- SQL migrations 0001–0009 have passed the PostgreSQL 17 GitHub Actions migration job; migration 0010 is currently being verified.
-- The Unity scene generator has not been run in the Unity editor; generated scene/material assets are not yet committed.
-- No production database has been provisioned. The database is created only as a disposable CI service; authenticated API routes have not yet been exercised end-to-end against it.
-- No production game server or deployed website exists yet.
-- Google/Steam login, email verification, and password reset are not implemented.
-- GitHub Actions run 47589350792 completed successfully: migrations 0001–0008 executed on PostgreSQL 17, .NET restore and Release build passed, and all automated tests passed. Academy migration 0009 also passed its CI run. New Academy API service and migration 0010 verification are pending.
-- Troop allocation aggregate limits are not yet enforced in an application service.
-- Troop training service and API are committed; the latest .NET build/test run is still pending. The database migrations and expanded character initialization smoke test have passed in the current run.
-- March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
+### Troops and hospital
+- Troop training calculator/service/API, one active queue, barracks requirements, research training-speed bonus, ledger and completion history.
+- Troop allocation service/API for March/garrison with ownership and available-inventory checks.
+- Hospital/healing service/API with wounded troops and one healing queue.
+- Current troop seed is T1–T3 for each of four troop classes; T4–T10 remain to be added.
+- Hospital balance values are provisional.
 
-The remaining game systems above are design requirements, not completed features. A system is only complete after source, tests, and integration are present and verified.
+### Combat and reports
+- Deterministic C# battle simulator.
+- Five-Immortal formation (3 front/2 back), troop groups and optional Dragon.
+- Back-row protection and bounded rounds.
+- Immutable battle report snapshots and round log.
+- March-vs-March PvP resolution requires both Marches at same hex.
+- Casualty calculator and idempotent application to troop inventory, wounded counts and March allocations. Default 70% wounded/30% permanent losses is provisional.
+- PvE ordinary-monster resolution for a March that has arrived at its target on attack/hunt mission.
+- Configurable Food/Wood/Gold monster rewards and unique reward claims.
+- Further PostgreSQL integration, concurrency and failure-injection tests are still required. Report save, casualties and rewards are not one end-to-end atomic operation.
 
-## Development rules
+### World map and Marches
+- Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims.
+- WorldMapService and authenticated routes for map, March dispatch, journey refresh/arrival processing, return and resource gathering.
+- Gather limit is 5,000 units per journey (provisional); claim, node stock, ledger and wallet are updated transactionally.
+- Monster rewards are configurable per level (provisional).
+- Basic travel timing exists; advanced troop/research/terrain speed modifiers are not wired.
+- Arrival processing is request-driven; background workers are not implemented.
 
-- The server is authoritative for currency, inventory, troop allocation, progression, battles, rewards, and payment delivery.
-- Never trust client-provided prices, stats, ownership, or reward quantities.
-- All administrative grants and sensitive operations must be permission-checked and audited.
-- Payment screenshots are not proof of receipt. Admins must independently verify the transaction in PayPal before approval.
-- Payment approval and item delivery must be transactional and idempotent.
-- Never commit secrets, credentials, private keys, production connection strings, or player personal data.
-- Prefer small, reviewable commits and automated tests for game rules.
+### Unity
+- Unity 6 project baseline 6000.0.0f1.
+- Castle camera/HUD and editor scene generator.
+- Hex world layout, world map camera/renderer, API client, March timestamp animator/binding and world map scene generator.
+- Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified.
+
+## Database migrations
+
+0001–0017 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+
+## Not implemented / planned
+
+- Unity login and full end-to-end playable loop.
+- Background workers for March arrivals/returns, queue completions, offline settlement, respawns and notifications.
+- Resource-node regeneration and monster respawn.
+- Boss phases, dungeons, campaign, co-op raids.
+- Complete Immortal/Dragon collection, skills, equipment and progression.
+- T4–T10 troops, final balance and full battle skill system/replay.
+- Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
+- Player website, shop order/payment workflow and item delivery.
+- Admin website, RBAC UI, audit workflows, server management and analytics.
+- Google/Steam login, email verification, password reset.
+- Production hosting, deployment, monitoring, backups and load/security testing.
+
+## Next tasks — strict priority
+
+1. **Priority 0: correctness and integration.** Review current service SQL against migrations 0001–0017. Add PostgreSQL integration tests for account/character, March dispatch/arrival, gathering/retries, PvE battle/casualties/rewards/retries, concurrency and ownership/deleted-character checks.
+2. **Priority 1: Unity vertical slice.** Open project in Unity 6, resolve import/compile issues, generate scenes, connect login/account/character/castle/world APIs, display March movement, gather, return and one PvE battle; run a Windows development build.
+3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
+4. **Priority 3: military.** T4–T10, Immortals, dragons, skills, equipment, battle replay, garrison and reinforcements.
+5. **Priority 4: PvE/world content.** Bosses, phases, dungeons, raids, regeneration and scalable world generation.
+6. **Priority 5: social/endgame.** Alliances, territory, provinces, capital sieges, wars and seasons.
+7. **Priority 6: websites.** Player portal, manual shop, admin panel, RBAC, audit and analytics.
+8. **Priority 7: production.** Cloud, staging, secrets, monitoring, backups/restore, load/security/legal review, alpha/beta.
+
+Detailed acceptance expectations and open owner decisions are in the Master Game Plan. Do not skip Priority 0 to add more feature breadth.
+
+## Open owner decisions
+
+Final troop/Immortal/Dragon balance, Warehouse caps, healing and loot rates, respawn timers, March modifiers/unlocks, season rules, character rename price/deletion policy, shop currency/prices/refunds/taxes, cloud provider/budget, realm capacity/merge policy, final art/lore/audio pipeline and launch date remain unresolved or provisional.
+
+## Working rules
+
+- Update this file after verified milestones.
+- Update the Master Game Plan when an owner decision changes.
+- Update Recovery Runbook with the latest known CI run, commit and immediate next task.
+- Never claim production, Unity runtime or end-to-end behavior is tested without evidence.
+- Never commit secrets, credentials, private keys, production connection strings or player personal data.
