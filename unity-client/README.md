@@ -24,3 +24,12 @@ This is a local visual prototype only. It does not yet request map objects from 
 `WorldMapApiClient` uses UnityWebRequest with the active character ID and bearer session token. Configure it at runtime after login using `Configure(apiBaseUrl, characterId, bearerToken)`, then call `LoadMap(radius)`. It exposes map and journey events and supports March dispatch, journey refresh, resource gathering, return commands, PvE monster battle resolution, and co-located PvP March battles. `WorldMapRuntimeRenderer` can render the returned server tiles and objects; attach it alongside the API client and assign terrain/object materials in the Inspector. `MarchJourneyAnimator` interpolates a March token along the server-provided axial coordinates and timestamps; `WorldMapMarchBinding` connects API events to the map center and token animator.
 
 The client scripts are committed, but no Unity Editor import, scene generation, backend connection, or Windows build has been run in this environment. Use a development API URL reachable from the machine running Unity; do not put production bearer tokens in source control or serialized scene assets.
+
+
+## Account login and character selection
+
+- `AccountApiClient` implements email/password registration and login, realm listing, character listing/creation/selection, and logout.
+- `GameSession` holds the access token and selected character in memory only. It deliberately does not save credentials in PlayerPrefs or serialized Unity assets.
+- After login, load realms and characters, select a character, then call `WorldMapApiClient.ConfigureFromSession()` and `LoadMap()`.
+- Set the API base URL on the AccountApiClient to the development backend reachable from the Unity machine. The default `https://localhost:5001` is only a local development placeholder; a remote Unity device cannot use its own localhost to reach another machine.
+- These scripts have been committed but have not yet been imported or compiled by Unity Editor. HTTPS development certificate trust and cross-origin policy must be checked when a Unity client connects from a different machine.
