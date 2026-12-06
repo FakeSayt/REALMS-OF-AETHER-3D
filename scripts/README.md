@@ -29,3 +29,13 @@ If Unity is installed outside the standard Unity Hub folder:
 The script generates the world-map scene, then asks Unity to build a Windows x86_64 player at `unity-client/Builds/Windows/REALMS_OF_AETHER_3D.exe`. The Unity Editor log is written to `unity-windows-build.log` in the repository root.
 
 The first Unity import/build can take several minutes. A valid Unity Editor license and Windows Build Support module are required. The executable is only considered test-ready after the build succeeds and the checklist in `docs/PLAYTEST_GUIDE.md` is completed on Windows.
+
+## Stop the local database
+
+After closing the game and stopping the API with Ctrl+C, stop PostgreSQL while preserving the local test data:
+
+```powershell
+.\\scripts\\Stop-Local-Playtest.ps1
+```
+
+This stops/removes the container but deliberately preserves the named Docker volume. It does not delete your local test account or characters.
