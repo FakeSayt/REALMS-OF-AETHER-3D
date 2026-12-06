@@ -15,7 +15,7 @@ public sealed class MarchBattleRequestException(string code, string message) : E
 /// </summary>
 public sealed class MarchBattleService(
     NpgsqlDataSource dataSource,
-    BattleReportService reports)
+    BattleReportService reports, BattleCasualtyService casualties)
 {
     private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId);
     private sealed record LoadedMarch(MarchHeader Header, BattleSquad Squad);
@@ -50,9 +50,11 @@ public sealed class MarchBattleService(
 
         try
         {
-            return await reports.SaveAsync("pvp", attackerCharacterId, attackerMarchId,
+            var reportId = await reports.SaveAsync("pvp", attackerCharacterId, attackerMarchId,
                 defenderCharacterId, defenderMarchId, "march", defenderMarchId.ToString(),
                 idempotencyKey, attacker.Squad, defender.Squad, result, cancellationToken);
+            await casualties.ApplyAsync(reportId, cancellationToken);
+            return reportId;
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ForeignKeyViolation)
         {
