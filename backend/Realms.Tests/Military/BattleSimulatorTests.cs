@@ -56,7 +56,7 @@ public sealed class BattleSimulatorTests
         static BattleSquad Build(string prefix, double bonus)
         {
             var immortals = Enumerable.Range(1, 5).Select(i => new BattleUnit(
-                $"{prefix}-immortal-{i}", $"Immortal {i}", 100, 0, 100,
+                $"{prefix}-immortal-{i}", $"Immortal {i}", 1000, 0, 5000,
                 Row: i <= 3 ? BattleRow.Front : BattleRow.Back,
                 CanTargetBackRow: true,
                 BackRowDamageBonusPct: bonus)).ToArray();
@@ -69,8 +69,8 @@ public sealed class BattleSimulatorTests
 
         var normalBackHit = normal.RoundLog.First(x => x.TargetUnitId == "d-immortal-4");
         var enhancedBackHit = enhanced.RoundLog.First(x => x.TargetUnitId == "d-immortal-4");
-        Assert.Equal(100, normalBackHit.Damage);
-        Assert.Equal(150, enhancedBackHit.Damage);
+        Assert.Equal(1000, normalBackHit.Damage);
+        Assert.Equal(1500, enhancedBackHit.Damage);
     }
 
     [Fact]
