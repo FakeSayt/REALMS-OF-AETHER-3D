@@ -82,7 +82,7 @@ Check `http://localhost:5000/health`. Keep the API process running while testing
 4. Open `Assets/Scenes/WorldMapPrototype.unity`.
 5. Press Play.
 
-The editor generator creates the greybox hex world, camera, materials, runtime renderer, account HUD, API clients, and March token binding. The generated scene is local until saved/committed from Unity Editor.
+The editor generator creates an offline greybox hex world, camera, materials, runtime renderer, account HUD, API clients, and March token binding. After the first successful server map response, the renderer hides the offline preview and replaces it with the server map rendered as pointy-top hex tiles and server objects. The generated scene is local until saved/committed from Unity Editor.
 
 ## 4. Connect and create a character
 
@@ -90,7 +90,7 @@ The editor generator creates the greybox hex world, camera, materials, runtime r
 2. Register a new test account or log in.
 3. Load realms and select the available realm.
 4. Create a character, or select an existing one.
-5. The HUD loads the character's castle, world map, and March slots.
+5. The HUD loads the character's castle, Immortal roster, world map, and March slots. If a March was already travelling, it automatically reloads that journey.
 
 If Unity runs on another computer, replace `localhost` with the development machine's reachable LAN address and ensure the API is listening on that interface. Do not expose a development API publicly without proper TLS, firewall rules, and deployment hardening.
 
@@ -105,7 +105,7 @@ If Unity runs on another computer, replace `localhost` with the development mach
 7. Use **Refresh journey** after the server arrival time has passed.
 8. At `at_target`, use **Resolve PvE** for a monster or **Gather** for a resource node.
 9. Use **Return** to send the March home.
-10. Refresh the map and Marches to inspect updated server state.
+10. Refresh the map and Marches to inspect updated server state. After PvE or gathering, the HUD refreshes the relevant rewards, Immortal XP, castle balances and map objects automatically.
 
 The backend controls travel arrival using database time. A client cannot skip the travel timer. The first March needs its five Immortal slots filled; new characters receive a starter formation automatically.
 
