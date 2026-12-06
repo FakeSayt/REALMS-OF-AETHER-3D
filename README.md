@@ -26,7 +26,7 @@ If conversation history is lost, do not reconstruct the plan from chat. Start wi
 
 ## Current development status
 
-Backend source and PostgreSQL migrations through 0017 exist. GitHub Actions run 47598387349 (commit caed7dc2) passed migrations, smoke test, .NET restore, Release build and automated tests. The CI database is disposable PostgreSQL 17 only.
+Backend source and PostgreSQL migrations through 0018 exist. GitHub Actions run 47645225324 (commit 2f95b0b2) passed migrations 0001–0018, the character initialization smoke test, .NET restore, Release build and automated tests. The CI database is disposable PostgreSQL 17 only.
 
 Unity scripts and scene generators are committed, but Unity Editor import, scene generation, end-to-end API connection and Windows build have not been verified. No production database, public game server, player website or admin website is deployed.
 
