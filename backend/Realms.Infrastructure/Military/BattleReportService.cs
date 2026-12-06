@@ -4,7 +4,15 @@ using Realms.Core.Military;
 
 namespace Realms.Infrastructure.Military;
 
-public sealed record BattleReportDetail(\n    Guid Id, string BattleType, string WinnerSide, short Rounds,\n    Guid AttackerCharacterId, Guid? DefenderCharacterId,\n    Guid? AttackerMarchId, Guid? DefenderMarchId, short BattleVersion,\n    long AttackerPowerRemaining, long DefenderPowerRemaining,\n    JsonElement AttackerSnapshot, JsonElement DefenderSnapshot,\n    JsonElement RoundLog, DateTimeOffset CreatedAt);\n\npublic sealed record BattleReportSummary(
+public sealed record BattleReportDetail(
+    Guid Id, string BattleType, string WinnerSide, short Rounds,
+    Guid AttackerCharacterId, Guid? DefenderCharacterId,
+    Guid? AttackerMarchId, Guid? DefenderMarchId, short BattleVersion,
+    long AttackerPowerRemaining, long DefenderPowerRemaining,
+    JsonElement AttackerSnapshot, JsonElement DefenderSnapshot,
+    JsonElement RoundLog, DateTimeOffset CreatedAt);
+
+public sealed record BattleReportSummary(
     Guid Id, string BattleType, string WinnerSide, Guid AttackerCharacterId,
     Guid? DefenderCharacterId, int Rounds, DateTimeOffset CreatedAt);
 
