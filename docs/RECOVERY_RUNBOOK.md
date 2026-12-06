@@ -123,8 +123,8 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
 - Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, plus owner-only audited role management. Grants and progression changes require owner/administrator; player search supports owner/administrator/support.
-- Item effects/consumption are not wired into gameplay. Not yet implemented: Immortal/Dragon progression edits, troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
-- Latest backend CI run: 47667759859, commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5, success: migrations 0001–0026, schema smoke checks, .NET Release build and all 55 tests. This does not compile Unity or verify the web UI in a real browser.
+- Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
+- Latest backend CI run: 47668548998, commit d040f516af1036c7c4243d836ae9345252d69c22, success: migrations 0001–0028, schema smoke checks, .NET Release build and all 57 tests. This does not compile Unity or verify the web UI in a real browser.
 
 
 ### Admin inventory and progression tools
@@ -137,6 +137,11 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 ### Chat moderation
 - Migration 0026 creates realm-scoped timed mutes.
 - `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator, protect owner/administrator accounts, and write audit events. Mutes are realm-scoped, expire automatically and are enforced on every chat send.
+
+### Owner-only role management and collectible grants
+- Owner can assign/revoke owner, administrator, moderator, support and event_manager roles through `/admin/`; each change is audited and the final owner cannot be removed.
+- Admins can grant Immortals and Dragons from their catalogs with reason, idempotency key and dedicated grant ledgers; level/star/XP progression edits are also audited.
+- Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Latest backend CI run 47668548998 validates migrations 0001–0028 and all 57 tests.
 
 ### Unity
 - Project: unity-client/
