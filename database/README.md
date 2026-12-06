@@ -15,6 +15,7 @@ Current migrations:
 7. 0007_economy_production_state.sql — persists offline production cursors and fractional resource accrual.
 8. 0008_character_starting_resources.sql — grants and records the initial resource pack for new and existing characters.
 9. 0009_academy_research.sql — four research branches, per-character levels, one parallel research queue, completion history, and starter technologies.
+10. 0010_backfill_character_research.sql — initializes research progress for characters that existed before migration 0009.
 
 These migrations have been committed but have not yet been executed against a PostgreSQL instance. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
