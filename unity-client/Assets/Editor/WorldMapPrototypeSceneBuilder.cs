@@ -80,6 +80,7 @@ namespace RealmsOfAether.Editor
             var worldApi = hud.AddComponent<WorldMapApiClient>();
             var castleApi = hud.AddComponent<CastleApiClient>();
             var immortalApi = hud.AddComponent<ImmortalApiClient>();
+            var chatApi = hud.AddComponent<InGameChatApiClient>();
             var serverRenderer = hud.AddComponent<WorldMapRuntimeRenderer>();
             var marchToken = CreatePrimitive("Server March Token", PrimitiveType.Capsule,
                 Vector3.up * 0.6f, new Vector3(0.55f, 0.65f, 0.55f), resource, null);
@@ -103,6 +104,7 @@ namespace RealmsOfAether.Editor
             SetReference(accountHud, "worldApi", worldApi);
             SetReference(accountHud, "castleApi", castleApi);
             SetReference(accountHud, "immortalApi", immortalApi);
+            SetReference(accountHud, "chatApi", chatApi);
             SetReference(accountHud, "worldRenderer", serverRenderer);
 
             // OnEnable subscriptions now see the fully wired API clients and renderer.
