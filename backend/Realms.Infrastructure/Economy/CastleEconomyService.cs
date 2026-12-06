@@ -43,8 +43,10 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
             return null;
 
         var now = DateTimeOffset.UtcNow;
-        await CompleteDueConstructionAsync(connection, transaction, characterId, now, cancellationToken);
+        // Accrue against the building levels that were active during the elapsed interval;
+        // only then apply completions, avoiding retroactive production from a new building.
         await AccrueProductionAsync(connection, transaction, characterId, now, cancellationToken);
+        await CompleteDueConstructionAsync(connection, transaction, characterId, now, cancellationToken);
 
         var resources = await ReadResourcesAsync(connection, transaction, characterId, cancellationToken);
         var buildings = new List<BuildingState>();
@@ -98,8 +100,8 @@ public sealed class CastleEconomyService(NpgsqlDataSource dataSource)
         }
 
         var now = DateTimeOffset.UtcNow;
-        await CompleteDueConstructionAsync(connection, transaction, characterId, now, cancellationToken);
         await AccrueProductionAsync(connection, transaction, characterId, now, cancellationToken);
+        await CompleteDueConstructionAsync(connection, transaction, characterId, now, cancellationToken);
         castleLevel = (await ReadCastleAndProductionTimeAsync(
             connection, transaction, characterId, cancellationToken)).CastleLevel;
 
