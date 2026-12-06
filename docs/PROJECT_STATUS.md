@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0028 committed.
-- Latest backend CI: run 47668548998, commit d040f516af1036c7c4243d836ae9345252d69c22, completed successfully: migrations 0001–0028 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 57 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
+- Latest backend CI: run 47668892671, commit 681a54a425e616d68e1b67f4b28e69bd02d22727, completed successfully: migrations 0001–0028 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 58 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -160,7 +160,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Owner-only role management is implemented with audited grant/revoke operations, idempotent revocation and protection against removing the final owner.
 - Admins can grant Immortals and Dragons from their catalogs with idempotency ledgers; roster endpoints expose IDs and current stats, and owner/administrator can edit level, stars and XP.
 - The admin panel is still a development console, not a complete operations dashboard. Basic realm creation/status management is implemented; realm capacity, merging/migration, maintenance suspension of existing sessions, troop allocation editing, reward bundles, events, analytics, payments and advanced moderation workflows remain unimplemented.
-- GitHub Actions run 47668548998 (commit d040f516af1036c7c4243d836ae9345252d69c22) completed successfully: migrations 0001–0028, schema smoke checks, .NET Release build and all 57 tests passed. CI does not compile Unity or validate the browser UI.
+- GitHub Actions run 47668892671 (commit 681a54a425e616d68e1b67f4b28e69bd02d22727) completed successfully: migrations 0001–0028, schema smoke checks, .NET Release build and all 58 tests passed. CI does not compile Unity or validate the browser UI.
 
 
 ## Not implemented / planned
