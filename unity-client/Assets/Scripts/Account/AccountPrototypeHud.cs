@@ -89,11 +89,19 @@ namespace RealmsOfAether.Client
             GUILayout.Space(4f);
 
             email = Field("Email", email);
-            password = Field("Password", password);
+            password = PasswordField("Password", password);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Log in")) accountApi?.Login(email, password);
-            if (GUILayout.Button("Register")) accountApi?.Register(email, password);
+            if (GUILayout.Button("Log in"))
+            {
+                accountApi?.Login(email, password);
+                password = string.Empty;
+            }
+            if (GUILayout.Button("Register"))
+            {
+                accountApi?.Register(email, password);
+                password = string.Empty;
+            }
             GUILayout.EndHorizontal();
 
             if (GUILayout.Button("Load realms")) accountApi?.LoadRealms();
@@ -182,6 +190,15 @@ namespace RealmsOfAether.Client
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, GUILayout.Width(110f));
             var result = GUILayout.TextField(value);
+            GUILayout.EndHorizontal();
+            return result;
+        }
+
+        private static string PasswordField(string label, string value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(110f));
+            var result = GUILayout.PasswordField(value, '*');
             GUILayout.EndHorizontal();
             return result;
         }
