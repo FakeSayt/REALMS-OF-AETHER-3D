@@ -34,7 +34,7 @@ From the repository root, open PowerShell and start the local database plus API:
 .\\scripts\\Start-Local-Playtest.ps1
 ```
 
-This uses Docker Compose to start PostgreSQL 17 on localhost, initializes a fresh development database with all migration files, and runs the API on port 5000. Keep this window open while playing. The named Docker volume persists between runs; migrations are automatically replayed only when the database volume is first initialized.
+This uses Docker Compose to start PostgreSQL 17 on localhost port 5433 (to avoid colliding with an existing local PostgreSQL server), initializes a fresh development database with all migration files, and runs the API on port 5000. Keep this window open while playing. The named Docker volume persists between runs; migrations are automatically replayed only when the database volume is first initialized.
 
 To generate the Unity scene and build the Windows x86_64 player, open a second PowerShell window:
 
