@@ -26,7 +26,7 @@ If conversation history is lost, do not reconstruct the plan from chat. Start wi
 
 ## Current development status
 
-Backend source and PostgreSQL migrations through 0018 exist. GitHub Actions run 47649965422 (commit 4bf51b3b) passed migrations 0001–0018, the character initialization smoke test, Release build and 40 tests including live PostgreSQL March/gather/return integration tests. The CI database is disposable PostgreSQL 17 only.
+Backend source and PostgreSQL migrations through 0018 exist. GitHub Actions run 47650225485 (commit eb552f7c) passed migrations 0001–0018, the character initialization smoke test, Release build and 41 tests including PostgreSQL March and PvE battle integration tests. The CI database is disposable PostgreSQL 17 only.
 
 Unity scripts and scene generators are committed, but Unity Editor import, scene generation, end-to-end API connection and Windows build have not been verified. No production database, public game server, player website or admin website is deployed.
 
