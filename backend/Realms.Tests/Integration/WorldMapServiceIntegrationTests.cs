@@ -3,6 +3,7 @@ using Realms.Infrastructure.World;
 using Realms.Infrastructure.Military;
 using Realms.Infrastructure.Administration;
 using Realms.Infrastructure.Chat;
+using Realms.Infrastructure.Characters;
 using Xunit;
 
 namespace Realms.Tests.Integration;
@@ -176,6 +177,8 @@ public sealed class WorldMapServiceIntegrationTests
         var closed = await service.SetRealmStatusAsync(accountId, created.Id, "closed",
             "Integration test empty realm closure");
         Assert.Equal("closed", closed.Status);
+        await Assert.ThrowsAsync<CharacterRequestException>(() =>
+            new CharacterService(dataSource).CreateCharacterAsync(accountId, slug, "LatePlayer"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.SetRealmStatusAsync(accountId, created.Id, "open",
