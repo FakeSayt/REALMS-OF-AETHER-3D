@@ -71,6 +71,8 @@ namespace RealmsOfAether.Editor
             cameraObject.transform.LookAt(Vector3.zero);
 
             var hud = new GameObject("World Map Prototype HUD");
+            // Keep lifecycle callbacks disabled until every serialized dependency is assigned.
+            hud.SetActive(false);
             hud.AddComponent<WorldMapPrototypeHud>();
 
             // Development-only account flow and server-backed map renderer.
@@ -102,6 +104,9 @@ namespace RealmsOfAether.Editor
             SetReference(accountHud, "castleApi", castleApi);
             SetReference(accountHud, "immortalApi", immortalApi);
             SetReference(accountHud, "worldRenderer", serverRenderer);
+
+            // OnEnable subscriptions now see the fully wired API clients and renderer.
+            hud.SetActive(true);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
