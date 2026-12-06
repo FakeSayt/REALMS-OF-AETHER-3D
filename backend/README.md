@@ -132,3 +132,8 @@ Hex distance uses axial coordinates. Initial travel tuning is 60 seconds per hex
 `POST /api/v1/characters/{characterId}/battles/resolve-monster` accepts `attackerMarchId`, `monsterObjectId`, and `idempotencyKey`. The March must have completed its outbound journey to that exact monster with an `attack` or `hunt` mission. The server creates a level-scaled five-unit monster squad, simulates the battle, persists an immutable PvE report, and applies attacker troop casualties through the same idempotent Hospital/inventory pipeline. A defeated monster is marked depleted. Repeated commands return the original report and do not apply casualties twice; a different command cannot start a second monster battle during the same March journey.
 
 Monster combat stats are currently generated from the world-object level as prototype balance. Winning grants configurable Food, Wood, and Gold per monster level, recorded in the resource transaction ledger; a unique monster reward claim prevents duplicate payouts. Initial rates are provisional. Monster respawn timers, boss phases, and co-op PvE are not implemented yet.
+
+
+### World resource gathering
+
+`POST /api/v1/characters/{characterId}/world/marches/{marchId}/gather` collects up to 5,000 units from the resource node reached by the March's active `gather` journey. The server locks the journey and node, decreases node stock, inserts a per-journey claim and resource transaction, and credits the character wallet in one transaction. Repeating the request returns the original claim; a March cannot gather twice in one journey. The 5,000-unit limit is a provisional tuning value.
