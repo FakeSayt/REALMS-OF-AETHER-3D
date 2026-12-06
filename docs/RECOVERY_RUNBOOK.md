@@ -143,6 +143,11 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Admins can grant Immortals and Dragons from their catalogs with reason, idempotency key and dedicated grant ledgers; level/star/XP progression edits are also audited.
 - Migrations 0027 and 0028 add Dragon and Immortal grant ledgers. Latest backend CI run 47668548998 validates migrations 0001–0028 and all 57 tests.
 
+### Realm lifecycle administration
+- Admin console can list realms with active character counts, create new realms in `planned` state, and change status among `planned`, `open`, `maintenance`, and `closed`.
+- Status changes are audited and serialized. The last open realm cannot be taken offline; populated realms cannot be closed; closed realms cannot be reopened through this endpoint.
+- `maintenance` currently blocks new character creation because only `open` realms are selectable; existing sessions are not suspended. Realm merge/migration and capacity management are not implemented.
+
 ### Unity
 - Project: unity-client/
 - ProjectVersion.txt: Unity 6000.0.0f1
