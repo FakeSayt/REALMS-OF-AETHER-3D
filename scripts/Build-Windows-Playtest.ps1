@@ -4,6 +4,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $repoRoot
 $unityProject = Join-Path $repoRoot "unity-client"
 $buildPath = Join-Path $unityProject "Builds/Windows/REALMS_OF_AETHER_3D.exe"
 $logPath = Join-Path $repoRoot "unity-windows-build.log"
