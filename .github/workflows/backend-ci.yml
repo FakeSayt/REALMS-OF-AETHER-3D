@@ -12,6 +12,8 @@ on:
     paths:
       - "backend/**"
       - "database/**"
+      - "admin-web/**"
+      - "scripts/Validate-AdminUi.mjs"
       - ".github/workflows/backend-ci.yml"
 
 jobs:
