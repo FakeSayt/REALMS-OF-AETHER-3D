@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0029 committed.
-- Latest backend CI: run 47668892671, commit 681a54a425e616d68e1b67f4b28e69bd02d22727, completed successfully: migrations 0001–0028 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 58 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
+- Latest backend CI: run 47669344387, commit 10348e48d5568642f8779fa6f2e5ba8fad9200bc, completed successfully: migrations 0001–0029 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 60 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -147,6 +147,7 @@ The current admin console, role controls, player management, grants, progression
 - Immortal and Dragon admin roster endpoints list owned unit IDs and current level/stars/XP. Owner/administrator can edit level (1–100), stars (1–6) and XP (0–1,000,000,000,000); each change is transactional and audited.
 - Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
 - Event scheduling is implemented for owner/administrator/event_manager: create draft events, set schedule, and move through draft → scheduled → active → ended/cancelled. Changes are audited; no automatic event worker, player participation or rewards are wired yet.
+- Operational analytics snapshot is implemented for owner/administrator: total/active accounts, active characters, open realms, chat messages in 24h and admin actions in 24h. It does not report online users, revenue or retention because those telemetry/payment systems are not implemented.
 - Owner-only role management is implemented with audited grant/revoke operations, idempotent revocation and protection against removing the final owner or accidentally revoking the actor's own owner role.
 - Realm administration supports creating logical realms and changing planned/open/maintenance/closed status with safeguards for populated realms, the last open realm and concurrent character creation. This is not cloud server provisioning.
 - Event managers, owners and administrators can create event schedules and transition draft → scheduled → active → ended/cancelled. The schedule and state changes are audited; event execution, rewards and player participation are not yet connected.
@@ -166,7 +167,7 @@ The current admin console, role controls, player management, grants, progression
 - Final troop balance and full battle skill system/replay (T1–T10 definitions are present).
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
-- Complete admin operations dashboard: realm capacity/merge/migration, true maintenance mode, event activation/rewards/participation workers, analytics, item use/effects, deeper progression editing and full moderation workflows.
+- Complete admin operations dashboard: realm capacity/merge/migration, true maintenance mode, event activation/rewards/participation workers, online/revenue/retention analytics, item use/effects, deeper progression editing and full moderation workflows.
 - Google/Steam login, email verification, password reset.
 - Production hosting, deployment, monitoring, backups and load/security testing.
 
