@@ -780,6 +780,29 @@ adminRoutes.MapGet("/troops", async (HttpContext context, AdminService admins, C
 });
 
 
+
+adminRoutes.MapGet("/characters/{characterId:guid}/troop-inventory", async (Guid characterId,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetCharacterTroopInventoryAsync(characterId, ct));
+});
+
+adminRoutes.MapGet("/characters/{characterId:guid}/troop-assignment-targets", async (Guid characterId,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetCharacterTroopAssignmentTargetsAsync(characterId, ct));
+});
+
 adminRoutes.MapGet("/characters/{characterId:guid}/troop-allocations", async (Guid characterId,
     HttpContext context, AdminService admins, CancellationToken ct) =>
 {
