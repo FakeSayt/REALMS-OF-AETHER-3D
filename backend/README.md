@@ -72,7 +72,7 @@ The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of e
 
 ## Current scope and limitations
 
-PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations and API have not yet been executed or tested in a live development environment. Google/Steam sign-in, email verification, password reset, and Unity connectivity remain future work. The character endpoints and authentication hardening are implemented in source, but need database-backed integration testing.
+PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations are exercised against disposable PostgreSQL in GitHub Actions; they have not been applied to a live or production database. The API has not yet been run against a live development environment. Google/Steam sign-in, email verification, password reset, and Unity connectivity remain future work. The character endpoints and authentication hardening are implemented in source, but need database-backed integration testing.
 
 
 ## Troop allocations
