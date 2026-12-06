@@ -1,6 +1,7 @@
 using RealmsOfAether.Client;
 using RealmsOfAether.Client.World;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEditor.Build.Reporting;
 using System.IO;
