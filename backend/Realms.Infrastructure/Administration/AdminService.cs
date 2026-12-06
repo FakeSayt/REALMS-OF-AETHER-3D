@@ -18,6 +18,7 @@ public sealed record AdminDragonGrantResult(Guid CharacterId, Guid DragonId, str
 public sealed record AdminImmortalCatalogEntry(string Id, string Name, string Role, string Rarity, string Element, int BaseAttack, int BaseDefense, int BaseHealth);
 public sealed record AdminImmortalGrantResult(Guid CharacterId, Guid ImmortalId, string DefinitionId, string Name, bool AlreadyProcessed = false);
 public sealed record AdminRealmSummary(Guid Id, string Slug, string DisplayName, string Status, DateTimeOffset CreatedAt, int ActiveCharacters);
+public sealed record AdminMaintenanceState(bool Enabled, string Message, Guid? UpdatedBy, DateTimeOffset UpdatedAt);
 public sealed record AdminAnalyticsSnapshot(long TotalAccounts, long ActiveAccounts, long ActiveCharacters, long OpenRealms, long ChatMessagesLast24Hours, long AdminActionsLast24Hours, DateTimeOffset GeneratedAt);
 
 public sealed record AdminTroopAllocation(Guid CharacterId, string TroopId, string AssignmentType, Guid AssignmentId, long Quantity);
@@ -1968,6 +1969,58 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         return new AdminRealmSummary(realmId, slug, name, normalizedStatus, createdAt, activeCharacters);
     }
 
+
+
+    public async Task<AdminMaintenanceState> GetMaintenanceStateAsync(CancellationToken ct = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT enabled, message, updated_by, updated_at
+              FROM global_maintenance_settings WHERE singleton_id = 1;
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct))
+            throw new InvalidOperationException("Global maintenance settings row is missing.");
+        return new AdminMaintenanceState(reader.GetBoolean(0), reader.GetString(1),
+            reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.GetFieldValue<DateTimeOffset>(3));
+    }
+
+    public async Task<AdminMaintenanceState> SetMaintenanceStateAsync(
+        Guid actorId, bool enabled, string message, string reason, CancellationToken ct = default)
+    {
+        var cleanMessage = message?.Trim() ?? string.Empty;
+        if (cleanMessage.Length is < 3 or > 300)
+            throw new ArgumentException("Maintenance message must contain 3–300 characters.");
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.");
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var update = new NpgsqlCommand("""
+            UPDATE global_maintenance_settings
+               SET enabled = @enabled, message = @message, updated_by = @actor, updated_at = now()
+             WHERE singleton_id = 1
+            RETURNING enabled, message, updated_by, updated_at;
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue("enabled", enabled);
+            update.Parameters.AddWithValue("message", cleanMessage);
+            update.Parameters.AddWithValue("actor", actorId);
+            await using var reader = await update.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+                throw new InvalidOperationException("Global maintenance settings row is missing.");
+            var state = new AdminMaintenanceState(reader.GetBoolean(0), reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.GetFieldValue<DateTimeOffset>(3));
+            await reader.CloseAsync();
+            await WriteAuditAsync(connection, transaction, actorId,
+                enabled ? "game.maintenance_enabled" : "game.maintenance_disabled",
+                "game", "global", cleanReason,
+                System.Text.Json.JsonSerializer.Serialize(new { enabled, message = cleanMessage }), ct);
+            await transaction.CommitAsync(ct);
+            return state;
+        }
+    }
 
     public async Task<AdminAnalyticsSnapshot> GetAnalyticsSnapshotAsync(CancellationToken ct = default)
     {
