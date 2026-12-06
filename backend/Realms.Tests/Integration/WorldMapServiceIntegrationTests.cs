@@ -32,7 +32,7 @@ public sealed class WorldMapServiceIntegrationTests
 
         await using (var connection = await dataSource.OpenConnectionAsync())
         await using (var role = new NpgsqlCommand("""
-            INSERT INTO account_admin_roles(account_id, role) VALUES (@account, 'moderator');
+            INSERT INTO account_admin_roles(account_id, role) VALUES (@account, 'moderator'), (@account, 'event_manager');
             """, connection))
         {
             role.Parameters.AddWithValue("account", moderatorId);
@@ -54,6 +54,14 @@ public sealed class WorldMapServiceIntegrationTests
         var sent = await chat.SendAsync(targetId, targetCharacterId, "Mute has been lifted.");
         Assert.NotNull(sent);
         Assert.Equal("Mute has been lifted.", sent!.Message);
+
+        var announcement = await chat.SendAsync(moderatorId, moderatorCharacterId,
+            "/announce Realm event starts now");
+        Assert.NotNull(announcement);
+        Assert.Equal("world", announcement!.Channel);
+        var worldMessages = await chat.GetMessagesAsync(moderatorId, moderatorCharacterId, "world", 0);
+        Assert.Contains(worldMessages, message => message.Message == "Realm event starts now"
+            && message.SenderName == "Realm Announcement");
 
         await using var verifyConnection = await dataSource.OpenConnectionAsync();
         await using var muteRow = new NpgsqlCommand("""
