@@ -395,7 +395,7 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
         }
 
         await using (var prior = new NpgsqlCommand("""
-            SELECT resource_type, amount
+            SELECT resource_type, amount, remaining_amount
               FROM march_gather_claims
              WHERE journey_id = @journey_id;
             """, connection, transaction))
@@ -405,7 +405,7 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
             if (await reader.ReadAsync(cancellationToken))
             {
                 var result = new GatherResult(journeyId, worldObjectId,
-                    reader.GetString(0), reader.GetInt64(1), remaining);
+                    reader.GetString(0), reader.GetInt64(1), reader.GetInt64(2));
                 await reader.CloseAsync();
                 await transaction.CommitAsync(cancellationToken);
                 return result;
@@ -434,8 +434,8 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
 
         await using (var claim = new NpgsqlCommand("""
             INSERT INTO march_gather_claims
-                (journey_id, character_id, world_object_id, resource_type, amount)
-            VALUES (@journey_id, @character_id, @world_object_id, @resource_type, @amount);
+                (journey_id, character_id, world_object_id, resource_type, amount, remaining_amount)
+            VALUES (@journey_id, @character_id, @world_object_id, @resource_type, @amount, @remaining_amount);
             """, connection, transaction))
         {
             claim.Parameters.AddWithValue("journey_id", journeyId);
@@ -443,6 +443,7 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
             claim.Parameters.AddWithValue("world_object_id", worldObjectId);
             claim.Parameters.AddWithValue("resource_type", resourceType);
             claim.Parameters.AddWithValue("amount", amount);
+            claim.Parameters.AddWithValue("remaining_amount", remainingAfterGather);
             await claim.ExecuteNonQueryAsync(cancellationToken);
         }
 
