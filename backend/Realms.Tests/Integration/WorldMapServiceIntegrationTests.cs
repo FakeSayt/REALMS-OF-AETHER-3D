@@ -147,6 +147,55 @@ public sealed class WorldMapServiceIntegrationTests
     }
 
 
+
+    [Fact]
+    public async Task AdminRealmLifecycleProtectsPopulatedAndLastOpenRealms()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, _, _, populatedRealmId) = await CreateCharacterAsync(dataSource);
+        var service = new AdminService(dataSource);
+        var slug = "integration-" + Guid.NewGuid().ToString("N")[..8];
+
+        var created = await service.CreateRealmAsync(accountId, slug, "Integration Realm",
+            "Integration test realm creation");
+        Assert.Equal("planned", created.Status);
+        Assert.Equal(0, created.ActiveCharacters);
+
+        var opened = await service.SetRealmStatusAsync(accountId, created.Id, "open",
+            "Integration test realm opening");
+        Assert.Equal("open", opened.Status);
+
+        var maintenance = await service.SetRealmStatusAsync(accountId, created.Id, "maintenance",
+            "Integration test realm maintenance");
+        Assert.Equal("maintenance", maintenance.Status);
+
+        var closed = await service.SetRealmStatusAsync(accountId, created.Id, "closed",
+            "Integration test empty realm closure");
+        Assert.Equal("closed", closed.Status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetRealmStatusAsync(accountId, created.Id, "open",
+                "Integration test cannot reopen closed realm"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetRealmStatusAsync(accountId, populatedRealmId, "closed",
+                "Integration test cannot close populated realm"));
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND target_type = 'realm'
+               AND target_id = @realm_id
+               AND action IN ('realm.created','realm.status_changed');
+            """, connection);
+        audit.Parameters.AddWithValue("actor", accountId);
+        audit.Parameters.AddWithValue("realm_id", created.Id.ToString());
+        Assert.Equal(4, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     [Fact]
     public async Task AdminCanEditImmortalAndDragonProgressWithAudit()
     {
