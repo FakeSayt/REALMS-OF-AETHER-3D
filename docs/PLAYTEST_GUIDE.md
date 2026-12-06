@@ -98,13 +98,14 @@ If Unity runs on another computer, replace `localhost` with the development mach
 
 1. Inspect the server-backed castle resources and buildings.
 2. Start a building upgrade if the character has enough resources and a free queue.
-3. In **WORLD OPERATIONS**, choose a monster or resource node from the loaded server map.
-4. Select the unlocked idle March I.
-5. Dispatch it to hunt a monster or gather at a resource node.
-6. Use **Refresh journey** after the server arrival time has passed.
-7. At `at_target`, use **Resolve PvE** for a monster or **Gather** for a resource node.
-8. Use **Return** to send the March home.
-9. Refresh the map and Marches to inspect updated server state.
+3. Use **Load roster** in the Immortals section to inspect the five starter Immortals, their stats, levels and role skills. Upgrade an unlocked skill if enough Gold is available.
+4. In **WORLD OPERATIONS**, choose a monster or resource node from the loaded server map.
+5. Select the unlocked idle March I.
+6. Dispatch it to hunt a monster or gather at a resource node.
+7. Use **Refresh journey** after the server arrival time has passed.
+8. At `at_target`, use **Resolve PvE** for a monster or **Gather** for a resource node.
+9. Use **Return** to send the March home.
+10. Refresh the map and Marches to inspect updated server state.
 
 The backend controls travel arrival using database time. A client cannot skip the travel timer. The first March needs its five Immortal slots filled; new characters receive a starter formation automatically.
 
