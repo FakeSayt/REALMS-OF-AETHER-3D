@@ -196,6 +196,14 @@ public sealed class WorldMapServiceIntegrationTests
             """, verify);
         audit.Parameters.AddWithValue("actor", accountId);
         Assert.Equal(3, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+
+        await using var grantLedger = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_dragon_grants
+             WHERE character_id = @character_id AND idempotency_key = @key;
+            """, verify);
+        grantLedger.Parameters.AddWithValue("character_id", characterId);
+        grantLedger.Parameters.AddWithValue("key", $"admin-dragon-grant:{accountId:N}:{characterId:N}:integration-admin-dragon-grant-001");
+        Assert.Equal(1, Convert.ToInt32(await grantLedger.ExecuteScalarAsync()));
     }
 
     [Fact]
