@@ -405,6 +405,24 @@ worldRoutes.MapPost("/marches/{marchId:guid}/dispatch", async (
     }
 });
 
+worldRoutes.MapPost("/marches/{marchId:guid}/gather", async (
+    Guid characterId, Guid marchId, HttpContext context,
+    WorldMapService world, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        return Results.Ok(await world.GatherAsync(account.AccountId, characterId, marchId, cancellationToken));
+    }
+    catch (WorldMapRequestException exception)
+    {
+        var status = exception.Code is "gather_journey_not_ready" or "resource_node_depleted"
+            ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 worldRoutes.MapGet("/marches/{marchId:guid}", async (
     Guid characterId, Guid marchId, HttpContext context,
     WorldMapService world, CancellationToken cancellationToken) =>
