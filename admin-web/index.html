@@ -26,6 +26,7 @@ input{width:100%;margin:7px 0 12px}button{background:#9d793b;border:0;color:#101
 <article class="panel"><h3>Tożsamość i uprawnienia</h3><div id="identity" class="muted">—</div></article>
 <article class="panel"><h3>Operacje</h3><p class="muted">Panel jest połączony z API. Kolejne moduły administracyjne będą dodawane za kontrolowanymi endpointami RBAC.</p><span class="tag">Owner / Admin</span></article>
 </div>
+<article class="panel"><h3>Wyszukiwanie graczy</h3><p class="muted">Szukaj po adresie e-mail lub nicku postaci (minimum 2 znaki). Widoczne są wyłącznie dane konta i aktywne postacie.</p><div class="grid"><input id="playerQuery" placeholder="Email lub nick gracza"><button id="searchPlayers">Szukaj</button></div><pre id="playerResults">Wpisz frazę, aby wyszukać graczy.</pre></article>
 <article class="panel"><h3>Ostatnie działania administratorów</h3><button id="refreshAudit" class="secondary">Odśwież audyt</button><pre id="audit">Brak danych.</pre></article>
 <button id="logout" class="secondary">Wyloguj</button>
 </section>
@@ -37,6 +38,8 @@ async function request(path,options={}){const r=await fetch(api+path,{...options
 async function show(){const me=await request('/api/v1/admin/me');el('identity').textContent=me.email+' · '+me.roles.map(x=>x.role).join(', ');el('login').classList.add('hidden');el('dashboard').classList.remove('hidden');await audit()}
 async function audit(){try{const rows=await request('/api/v1/admin/audit?limit=50');el('audit').textContent=rows.map(x=>x.createdAt+' | '+x.action+' | '+x.targetType+' '+(x.targetId||'')+' | '+x.reason).join('\n')||'Brak wpisów.'}catch(e){el('audit').textContent=e.message}}
 el('loginBtn').onclick=async()=>{try{const s=await request('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:el('email').value,password:el('password').value})});token=s.accessToken;sessionStorage.setItem('adminToken',token);await show()}catch(e){el('loginStatus').textContent=e.message}};
+async function searchPlayers(){try{const q=el('playerQuery').value.trim();const rows=await request('/api/v1/admin/players?query='+encodeURIComponent(q));el('playerResults').textContent=rows.map(x=>x.email+' | '+x.status+' | '+x.characters.join(', ')+' | '+x.accountId).join('\\n')||'Nie znaleziono graczy.'}catch(e){el('playerResults').textContent=e.message}}
+el('searchPlayers').onclick=searchPlayers;el('playerQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchPlayers()});
 el('refreshAudit').onclick=audit;el('logout').onclick=()=>{token='';sessionStorage.removeItem('adminToken');el('dashboard').classList.add('hidden');el('login').classList.remove('hidden')};
 if(token)show().catch(()=>{token='';sessionStorage.removeItem('adminToken')});
 </script></body></html>
