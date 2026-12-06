@@ -217,6 +217,27 @@ public sealed class WorldMapServiceIntegrationTests
     }
 
     [Fact]
+    public async Task MarchOverviewReturnsOnlyTheOwnedCharactersFiveMarchSlots()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new WorldMapService(dataSource);
+
+        var marches = await service.GetMarchesAsync(accountId, characterId);
+
+        Assert.NotNull(marches);
+        Assert.Equal(5, marches.Count);
+        Assert.Equal(1, marches.Count(march => march.IsUnlocked));
+        Assert.Equal("idle", marches.Single(march => march.IsUnlocked).Status);
+        Assert.Null(await service.GetMarchesAsync(Guid.NewGuid(), characterId));
+        Assert.Null(await service.GetMarchesAsync(accountId, Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task MarchCanDispatchGatherReturnAndRetryWithoutDuplicatingResources()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
