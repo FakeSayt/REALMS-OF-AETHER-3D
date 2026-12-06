@@ -91,7 +91,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - New CastleApiClient loads server castle state and starts building upgrades; temporary HUD displays resources, building levels and construction queue count.
 - GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
 - WorldMapApiClient can configure itself from the authenticated GameSession and load the owned character's five March slots.
-- AccountPrototypeHud now lists active server world targets and Marches, dispatches hunt/gather/scout missions, refreshes journey status, resolves monster battles at the destination, gathers resources, returns Marches, and displays the saved battle winner/round summary. This is a functional development HUD flow in source, not yet validated in Unity Editor.
+- AccountPrototypeHud now lists active server world targets and Marches, dispatches hunt/gather/scout missions, refreshes journey status, resolves monster battles at the destination, gathers resources, returns Marches, and displays the saved battle winner/round summary. It also loads the Immortal roster, displays stats/skills, submits skill upgrades and refreshes Gold/roster state. This is a functional development HUD flow in source, not yet validated in Unity Editor.
 - WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
@@ -100,6 +100,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Added an authenticated March overview service/API endpoint and Unity DTO/client method so the prototype can discover March IDs and their current status without hardcoding identifiers.
 - Added Unity development HUD controls for selecting server map targets, choosing an unlocked idle March, dispatching hunt/gather/scout missions, refreshing travel status, resolving PvE monsters, gathering resources and returning.
 - Added battle report detail retrieval and a HUD summary for the authoritative winner, battle type, rounds and remaining power after a PvE resolution.
+- Added Immortal roster/skill controls to the Unity development HUD and wired the Immortal API client into the generated world map scene.
 - Added a PostgreSQL integration test for March overview ownership and five-slot initialization. Added [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) with local database/API/Unity setup and a vertical-slice checklist.
 - Corrected the execute-skill test: total battle damage is not a valid assertion because the simulator caps damage at remaining target HP; the test now asserts that an attacker actually produces a boosted low-health hit. CI run 47659405887 passed all 48 tests.
 
