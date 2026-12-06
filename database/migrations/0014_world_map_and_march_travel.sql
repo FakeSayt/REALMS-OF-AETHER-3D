@@ -103,6 +103,7 @@ CREATE TABLE march_journeys (
     march_id UUID NOT NULL REFERENCES character_marches(id) ON DELETE RESTRICT,
     target_object_id UUID NOT NULL REFERENCES world_objects(id) ON DELETE RESTRICT,
     mission TEXT NOT NULL CHECK (mission IN ('attack', 'gather', 'scout', 'reinforce', 'hunt')),
+    command_idempotency_key TEXT NOT NULL UNIQUE,
     state TEXT NOT NULL DEFAULT 'outbound'
         CHECK (state IN ('outbound', 'at_target', 'returning', 'completed', 'cancelled')),
     origin_q INTEGER NOT NULL,
