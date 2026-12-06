@@ -124,22 +124,29 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
         await using (var prior = new NpgsqlCommand("""
             SELECT j.id, j.march_id, j.mission, j.state, j.target_object_id,
                    o.display_name, j.origin_q, j.origin_r, j.target_q, j.target_r,
-                   j.distance_hexes, j.started_at, j.arrives_at, j.returned_at
+                   j.distance_hexes, j.started_at, j.arrives_at, j.returned_at,
+                   j.character_id, c.account_id, c.deleted_at
               FROM march_journeys j
               JOIN world_objects o ON o.id = j.target_object_id
               JOIN player_characters c ON c.id = j.character_id
-             WHERE j.character_id = @character_id AND c.account_id = @account_id
-               AND j.command_idempotency_key = @key;
+             WHERE j.command_idempotency_key = @key;
             """, connection, transaction))
         {
-            prior.Parameters.AddWithValue("character_id", characterId);
             prior.Parameters.AddWithValue("key", key);
-            prior.Parameters.AddWithValue("account_id", accountId);
             await using var reader = await prior.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
             {
                 var existing = ReadJourney(reader);
+                var existingCharacterId = reader.GetGuid(14);
+                var existingAccountId = reader.GetGuid(15);
+                var existingDeletedAt = !reader.IsDBNull(16);
                 await reader.CloseAsync();
+                if (existingCharacterId != characterId || existingAccountId != accountId
+                    || existingDeletedAt || existing.MarchId != marchId
+                    || existing.TargetObjectId != targetObjectId
+                    || existing.Mission != normalizedMission)
+                    throw new WorldMapRequestException("idempotency_key_reused",
+                        "This idempotency key was already used for a different March command.");
                 await transaction.CommitAsync(cancellationToken);
                 return existing;
             }
