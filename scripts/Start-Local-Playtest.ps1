@@ -1,5 +1,6 @@
 param(
-    [switch]$SkipDatabase
+    [switch]$SkipDatabase,
+    [string]$DatabaseConnectionString = "Host=localhost;Port=5433;Database=realms_dev;Username=realms_dev;Password=local_dev_only_change_me"
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,7 +21,7 @@ if (-not $SkipDatabase) {
     if ($LASTEXITCODE -ne 0) { throw "PostgreSQL container did not become healthy." }
 }
 
-$env:REALMS_DATABASE = "Host=localhost;Port=5433;Database=realms_dev;Username=realms_dev;Password=local_dev_only_change_me"
+$env:REALMS_DATABASE = $DatabaseConnectionString
 Write-Host ""
 Write-Host "REALMS OF AETHER 3D local API"
 Write-Host "Health check: http://localhost:5000/health"
