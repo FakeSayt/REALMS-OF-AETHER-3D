@@ -3,7 +3,50 @@
 ## Requirements
 
 - .NET 10 SDK
-- Windows, macOS, or Linux
+- Docker Desktop or Docker Engine with Compose
+- PostgreSQL 15+ (the local Compose service uses PostgreSQL 17)
+
+## Start a local database
+
+From the repository root:
+
+```bash
+docker compose -f deployment/docker-compose.dev.yml up -d
+```
+
+Set the connection string for the API process:
+
+PowerShell:
+```powershell
+$env:REALMS_DATABASE = "Host=localhost;Port=5432;Database=realms;Username=realms_dev;Password=realms_dev_only"
+```
+
+Bash:
+```bash
+export REALMS_DATABASE='Host=localhost;Port=5432;Database=realms;Username=realms_dev;Password=realms_dev_only'
+```
+
+The Compose credentials are for local development only. Never reuse them in production.
+
+## Apply database migrations
+
+Apply every SQL file in `database/migrations` in ascending numeric order, once, to a new database. For example, with psql installed:
+
+```bash
+for file in database/migrations/*.sql; do
+  psql "$REALMS_DATABASE" -v ON_ERROR_STOP=1 -f "$file"
+done
+```
+
+PowerShell:
+```powershell
+Get-ChildItem database/migrations/*.sql | Sort-Object Name | ForEach-Object {
+  psql $env:REALMS_DATABASE -v ON_ERROR_STOP=1 -f $_.FullName
+  if ($LASTEXITCODE -ne 0) { throw "Migration failed: $($_.Name)" }
+}
+```
+
+Do not rerun migrations against a database where they have already been applied.
 
 ## Restore, build, and test
 
@@ -21,8 +64,12 @@ dotnet test backend/REALMS-OF-AETHER.sln --no-build
 dotnet run --project backend/Realms.Api/Realms.Api.csproj
 ```
 
-Open the /health endpoint on the local URL printed by ASP.NET Core.
+The API exposes `/health`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, and `GET /api/v1/account/me`.
 
-## Current scope
+Register/login requests use JSON with `email` and `password`. Passwords must be 12–256 characters. Successful responses return a 14-day bearer access token. Send it as `Authorization: Bearer <token>` to access the account endpoint.
 
-The initial API currently exposes a root information endpoint and a health endpoint. The Core project contains the first resource wallet value object. PostgreSQL, authentication, game endpoints, and Unity connectivity are not wired up yet.
+The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of each random session token. The raw token is returned only once to the client. Sessions expire after 14 days; revocation endpoints and email verification are not implemented yet.
+
+## Current scope and limitations
+
+PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations and API have not yet been executed or tested in a live development environment. Google/Steam sign-in, email verification, password reset, rate limiting, session revocation, character endpoints, and Unity connectivity remain future work.
