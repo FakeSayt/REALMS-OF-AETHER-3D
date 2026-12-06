@@ -76,8 +76,20 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 ### Unity
 - Unity 6 project baseline 6000.0.0f1.
 - Castle camera/HUD and editor scene generator.
-- Hex world layout, world map camera/renderer, API client, March timestamp animator/binding and world map scene generator.
+- Hex world layout, world map camera/renderer, authenticated world-map API client, March timestamp animator/binding and world map scene generator.
+- New AccountApiClient supports email/password registration/login, realm list, character list/create/select and logout.
+- GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
+- WorldMapApiClient can now configure itself from the authenticated GameSession.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified.
+
+## Recent hardening completed (source committed; CI verified)
+
+- March battle resolution now retains March row locks through report persistence and casualty application using PostgreSQL NO KEY UPDATE semantics.
+- PvE idempotency is rechecked immediately after acquiring the March lock, preventing a concurrent retry from being misclassified as a second fight.
+- Battle report idempotency now rejects reuse of a key for a different battle target/participants instead of silently returning an unrelated report.
+- March dispatch idempotency validates the original character, March, target and mission.
+- Troop allocations to Marches are now editable only while the March is idle, preventing troop composition changes during travel/combat.
+- CI run 47644714025, commit d14cdda1, passed the migration smoke test, Release build and automated tests.
 
 ## Database migrations
 
