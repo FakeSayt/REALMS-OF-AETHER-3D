@@ -419,7 +419,16 @@ public sealed class MarchBattleService(
                           AND owned.immortal_id = ci.id
                           AND skill.effect_key = 'health_pct'
                           AND skill.unlock_immortal_level <= ci.level
-                   ), 0)::numeric(8,4) AS health_bonus_pct
+                   ), 0)::numeric(8,4) AS health_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM character_immortal_skills owned
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE owned.character_id = ci.character_id
+                          AND owned.immortal_id = ci.id
+                          AND skill.effect_key = 'back_row_damage_pct'
+                          AND skill.unlock_immortal_level <= ci.level
+                   ),  0)::numeric(8,4) AS back_row_damage_bonus_pct
               FROM march_immortal_slots mi
               JOIN character_immortals ci
                 ON ci.id = mi.immortal_id AND ci.character_id = mi.character_id
@@ -435,8 +444,8 @@ public sealed class MarchBattleService(
             {
                 var level = reader.GetInt16(6);
                 var levelScale = 1d + (level - 1) * 0.05d;
-                // Only directly supported combat stats are applied here. Other role
-                // effects (healing, execute, back-row and team buffs) need simulator work.
+                // Stat and back-row damage bonuses are applied server-side. Healing,
+                // execute and team-aura effects remain future simulator work.
                 var attackScale = levelScale * (1d + (double)reader.GetDecimal(7));
                 var defenseScale = levelScale * (1d + (double)reader.GetDecimal(8));
                 var healthScale = levelScale * (1d + (double)reader.GetDecimal(9));
@@ -445,7 +454,8 @@ public sealed class MarchBattleService(
                     $"immortal:{reader.GetGuid(1)}", reader.GetString(2),
                     Scale(reader.GetInt32(3), attackScale), Scale(reader.GetInt32(4), defenseScale),
                     Scale(reader.GetInt32(5), healthScale), 1,
-                    slot <= 3 ? BattleRow.Front : BattleRow.Back));
+                    slot <= 3 ? BattleRow.Front : BattleRow.Back,
+                    BackRowDamageBonusPct: (double)reader.GetDecimal(10)));
             }
         }
 
