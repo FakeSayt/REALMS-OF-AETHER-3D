@@ -12,6 +12,36 @@ namespace Realms.Tests.Integration;
 public sealed class WorldMapServiceIntegrationTests
 {
     [Fact]
+    public async Task ImmortalRosterReturnsOwnedImmortalsAndRoleSkills()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new ImmortalProgressionService(dataSource);
+
+        var roster = await service.GetRosterAsync(accountId, characterId);
+
+        Assert.NotNull(roster);
+        Assert.Equal(5, roster.Count);
+        Assert.All(roster, immortal =>
+        {
+            Assert.Equal(1, immortal.Level);
+            Assert.Equal(1, immortal.Stars);
+            Assert.Equal(2, immortal.Skills.Count);
+            Assert.All(immortal.Skills, skill =>
+            {
+                Assert.Equal(0, skill.Level);
+                Assert.Equal(10, skill.MaxLevel);
+            });
+        });
+
+        Assert.Null(await service.GetRosterAsync(Guid.NewGuid(), characterId));
+    }
+
+    [Fact]
     public async Task MarchCanDispatchGatherReturnAndRetryWithoutDuplicatingResources()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
