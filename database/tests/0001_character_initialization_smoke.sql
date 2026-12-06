@@ -1,0 +1,83 @@
+-- Disposable-database smoke test for the schema and character initialization triggers.
+-- The whole script is rolled back; it leaves the CI database unchanged.
+
+BEGIN;
+
+DO $$
+DECLARE
+    test_account UUID;
+    test_character UUID;
+    row_count INTEGER;
+    actual_amount BIGINT;
+BEGIN
+    INSERT INTO accounts (email, status)
+    VALUES ('schema-smoke-' || gen_random_uuid()::text || '@example.invalid', 'active')
+    RETURNING id INTO test_account;
+
+    SELECT id INTO test_character
+      FROM player_characters
+     WHERE FALSE;
+
+    INSERT INTO player_characters (account_id, realm_id, nickname)
+    SELECT test_account, id, 'SchemaSmoke' || substr(gen_random_uuid()::text, 1, 8)
+      FROM realms
+     WHERE slug = 'aether-001'
+    RETURNING id INTO test_character;
+
+    IF test_character IS NULL THEN
+        RAISE EXCEPTION 'Smoke test realm aether-001 was not seeded';
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_resources
+     WHERE character_id = test_character;
+    IF row_count <> 5 THEN
+        RAISE EXCEPTION 'Expected 5 initialized resource rows, found %', row_count;
+    END IF;
+
+    SELECT amount INTO actual_amount
+      FROM character_resources
+     WHERE character_id = test_character AND resource_type = 'food';
+    IF actual_amount <> 5000 THEN
+        RAISE EXCEPTION 'Expected 5000 starting food, found %', actual_amount;
+    END IF;
+
+    SELECT amount INTO actual_amount
+      FROM character_resources
+     WHERE character_id = test_character AND resource_type = 'wood';
+    IF actual_amount <> 2500 THEN
+        RAISE EXCEPTION 'Expected 2500 starting wood, found %', actual_amount;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM resource_transactions
+     WHERE character_id = test_character
+       AND reason = 'character_starting_grant';
+    IF row_count <> 4 THEN
+        RAISE EXCEPTION 'Expected 4 auditable starting grants, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_buildings
+     WHERE character_id = test_character;
+    IF row_count <> 20 THEN
+        RAISE EXCEPTION 'Expected 20 fixed building slots, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_production_state
+     WHERE character_id = test_character;
+    IF row_count <> 1 THEN
+        RAISE EXCEPTION 'Expected one production cursor, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM construction_queue
+     WHERE character_id = test_character;
+    IF row_count <> 0 THEN
+        RAISE EXCEPTION 'New character unexpectedly has active construction';
+    END IF;
+END;
+$$;
+
+ROLLBACK;
