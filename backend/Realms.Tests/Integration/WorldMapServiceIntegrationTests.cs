@@ -349,6 +349,47 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.Equal(woodBefore, await ReadResourceBalanceAsync(dataSource, characterId, "wood"));
     }
 
+
+    [Fact]
+    public async Task AdminGlobalMaintenanceModeIsPersistentAndAudited()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, _, _, _) = await CreateCharacterAsync(dataSource);
+        var admin = new AdminService(dataSource);
+
+        var initial = await admin.GetMaintenanceStateAsync();
+        Assert.False(initial.Enabled);
+
+        var enabled = await admin.SetMaintenanceStateAsync(accountId, true,
+            "The realm is undergoing a scheduled update.", "Integration test enable maintenance");
+        Assert.True(enabled.Enabled);
+        Assert.Equal(accountId, enabled.UpdatedBy);
+
+        var persisted = await admin.GetMaintenanceStateAsync();
+        Assert.True(persisted.Enabled);
+        Assert.Equal(enabled.Message, persisted.Message);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            admin.SetMaintenanceStateAsync(accountId, true, "x", "Reject short message"));
+
+        var disabled = await admin.SetMaintenanceStateAsync(accountId, false,
+            "The realm is undergoing a scheduled update.", "Integration test disable maintenance");
+        Assert.False(disabled.Enabled);
+        Assert.False((await admin.GetMaintenanceStateAsync()).Enabled);
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND target_type = 'game' AND target_id = 'global'
+               AND action IN ('game.maintenance_enabled','game.maintenance_disabled');
+            """, connection);
+        audit.Parameters.AddWithValue("actor", accountId);
+        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     public async Task AdminAnalyticsSnapshotReturnsOperationalDatabaseCounts()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
