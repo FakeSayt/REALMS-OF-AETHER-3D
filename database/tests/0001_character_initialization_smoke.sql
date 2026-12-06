@@ -74,8 +74,21 @@ BEGIN
     SELECT count(*) INTO row_count
       FROM character_troops
      WHERE character_id = test_character;
-    IF row_count <> 12 THEN
-        RAISE EXCEPTION 'Expected 12 seeded troop inventories, found %', row_count;
+    IF row_count <> 40 THEN
+        RAISE EXCEPTION 'Expected 40 troop inventory rows across T1-T10, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count FROM troop_definitions;
+    IF row_count <> 40 THEN
+        RAISE EXCEPTION 'Expected 40 troop definitions (4 classes x 10 tiers), found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM troop_definitions
+     WHERE tier BETWEEN 4 AND 10
+       AND barracks_level_required <> 15 + ((tier - 4) * 5);
+    IF row_count <> 0 THEN
+        RAISE EXCEPTION 'Troop tiers T4-T10 have invalid Barracks requirements';
     END IF;
 
     SELECT count(*) INTO row_count
