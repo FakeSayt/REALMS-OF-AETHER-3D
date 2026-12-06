@@ -15,6 +15,7 @@ public sealed record WorldMapObject(
 public sealed record WorldMapSnapshot(
     Guid CharacterId, int CenterQ, int CenterR,
     IReadOnlyList<WorldMapTile> Tiles, IReadOnlyList<WorldMapObject> Objects);
+public sealed record GatherResult(Guid JourneyId, Guid WorldObjectId, string ResourceType, long Amount, long RemainingAmount);
 public sealed record MarchJourneyState(
     Guid JourneyId, Guid MarchId, string Mission, string State,
     Guid TargetObjectId, string TargetName,
@@ -351,6 +352,131 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
 
         await transaction.CommitAsync(cancellationToken);
         return state;
+    }
+
+    public async Task<GatherResult> GatherAsync(
+        Guid accountId, Guid characterId, Guid marchId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        Guid journeyId;
+        Guid worldObjectId;
+        string resourceType;
+        long remaining;
+        await using (var target = new NpgsqlCommand("""
+            SELECT j.id, o.id, o.resource_type, o.resource_amount
+              FROM march_journeys j
+              JOIN player_characters c ON c.id = j.character_id
+              JOIN world_objects o ON o.id = j.target_object_id
+             WHERE j.character_id = @character_id AND c.account_id = @account_id
+               AND j.march_id = @march_id
+               AND j.state = 'at_target' AND j.mission = 'gather'
+               AND o.object_type = 'resource_node'
+             ORDER BY j.created_at DESC
+             LIMIT 1
+             FOR UPDATE OF j, o;
+            """, connection, transaction))
+        {
+            target.Parameters.AddWithValue("character_id", characterId);
+            target.Parameters.AddWithValue("account_id", accountId);
+            target.Parameters.AddWithValue("march_id", marchId);
+            await using var reader = await target.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+                throw new WorldMapRequestException("gather_journey_not_ready",
+                    "March must arrive at a resource node on a gather mission first.");
+            journeyId = reader.GetGuid(0);
+            worldObjectId = reader.GetGuid(1);
+            if (reader.IsDBNull(2) || reader.IsDBNull(3))
+                throw new WorldMapRequestException("resource_node_depleted", "Resource node has no remaining stock.");
+            resourceType = reader.GetString(2);
+            remaining = reader.GetInt64(3);
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT resource_type, amount
+              FROM march_gather_claims
+             WHERE journey_id = @journey_id;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("journey_id", journeyId);
+            await using var reader = await prior.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                var result = new GatherResult(journeyId, worldObjectId,
+                    reader.GetString(0), reader.GetInt64(1), remaining);
+                await reader.CloseAsync();
+                await transaction.CommitAsync(cancellationToken);
+                return result;
+            }
+        }
+
+        if (remaining <= 0)
+            throw new WorldMapRequestException("resource_node_depleted", "Resource node has no remaining stock.");
+
+        const long maxGatherPerJourney = 5000;
+        var amount = Math.Min(maxGatherPerJourney, remaining);
+        var remainingAfterGather = remaining - amount;
+
+        await using (var updateNode = new NpgsqlCommand("""
+            UPDATE world_objects
+               SET resource_amount = resource_amount - @amount,
+                   state = CASE WHEN resource_amount - @amount = 0 THEN 'depleted' ELSE state END
+             WHERE id = @world_object_id AND resource_amount >= @amount;
+            """, connection, transaction))
+        {
+            updateNode.Parameters.AddWithValue("amount", amount);
+            updateNode.Parameters.AddWithValue("world_object_id", worldObjectId);
+            if (await updateNode.ExecuteNonQueryAsync(cancellationToken) != 1)
+                throw new WorldMapRequestException("resource_node_depleted", "Resource node stock changed; refresh the map.");
+        }
+
+        await using (var claim = new NpgsqlCommand("""
+            INSERT INTO march_gather_claims
+                (journey_id, character_id, world_object_id, resource_type, amount)
+            VALUES (@journey_id, @character_id, @world_object_id, @resource_type, @amount);
+            """, connection, transaction))
+        {
+            claim.Parameters.AddWithValue("journey_id", journeyId);
+            claim.Parameters.AddWithValue("character_id", characterId);
+            claim.Parameters.AddWithValue("world_object_id", worldObjectId);
+            claim.Parameters.AddWithValue("resource_type", resourceType);
+            claim.Parameters.AddWithValue("amount", amount);
+            await claim.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO resource_transactions
+                (character_id, resource_type, delta, reason, reference_id, idempotency_key)
+            VALUES
+                (@character_id, @resource_type, @amount, 'world_gather',
+                 @journey_id, @idempotency_key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("resource_type", resourceType);
+            ledger.Parameters.AddWithValue("amount", amount);
+            ledger.Parameters.AddWithValue("journey_id", journeyId);
+            ledger.Parameters.AddWithValue("idempotency_key", $"gather:{journeyId:N}");
+            await ledger.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var wallet = new NpgsqlCommand("""
+            UPDATE character_resources
+               SET amount = amount + @amount, updated_at = now()
+             WHERE character_id = @character_id AND resource_type = @resource_type;
+            """, connection, transaction))
+        {
+            wallet.Parameters.AddWithValue("amount", amount);
+            wallet.Parameters.AddWithValue("character_id", characterId);
+            wallet.Parameters.AddWithValue("resource_type", resourceType);
+            if (await wallet.ExecuteNonQueryAsync(cancellationToken) != 1)
+                throw new InvalidOperationException("Character resource wallet is missing.");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return new GatherResult(journeyId, worldObjectId, resourceType, amount, remainingAfterGather);
     }
 
     public async Task<MarchJourneyState> ReturnAsync(
