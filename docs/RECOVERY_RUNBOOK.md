@@ -110,8 +110,8 @@ Unity scripts are committed, including AccountApiClient, in-memory GameSession a
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest CI verified for backend hardening at document update: run 47644714025, commit d14cdda1, success. It includes migration smoke test, Release build and automated tests:
-  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47644714025
+- Latest CI verified after migration 0018 and its expanded character smoke test: run 47645225324, commit 2f95b0b2, success. It includes migrations 0001–0018, PostgreSQL smoke test, Release build and automated tests:
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47645225324
 
 Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
@@ -175,7 +175,7 @@ Open Unity:
 ## 7. Exact next task
 Start with Priority 0 in MASTER_GAME_PLAN.md:
 1. Check latest CI and main commit.
-2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService and migrations 0001–0017 for schema/SQL correctness.
+2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService and migrations 0001–0018 for schema/SQL correctness.
 3. Add PostgreSQL integration tests for dispatch/arrival/gather/retry, PvE battle/casualties/rewards/retry and concurrent duplicate claims.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
