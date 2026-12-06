@@ -307,6 +307,28 @@ trainingRoutes.MapPost("/start", async (
     }
 });
 
+
+trainingRoutes.MapPut("/allocations", async (
+    Guid characterId, SetTroopAllocationRequest request, HttpContext context,
+    TroopAllocationService allocations, CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    try
+    {
+        return Results.Ok(await allocations.SetAsync(account.AccountId, characterId,
+            request.TroopId, request.AssignmentType, request.AssignmentId,
+            request.Quantity, cancellationToken));
+    }
+    catch (TroopAllocationRequestException exception)
+    {
+        var status = exception.Code == "character_not_found" ? StatusCodes.Status404NotFound
+            : exception.Code is "insufficient_unassigned_troops" or "invalid_assignment"
+                ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
+    }
+});
+
 app.Run();
 
 internal sealed record RegisterRequest(string Email, string Password);
