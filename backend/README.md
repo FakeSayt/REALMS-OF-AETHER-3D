@@ -64,7 +64,7 @@ dotnet test backend/REALMS-OF-AETHER.sln --no-build
 dotnet run --project backend/Realms.Api/Realms.Api.csproj
 ```
 
-The API exposes `/health` (process liveness), `/health/ready` (PostgreSQL readiness), `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and `GET /api/v1/account/me`. Public realm discovery is available at `GET /api/v1/realms`; authenticated character routes are `GET /api/v1/characters`, `POST /api/v1/characters`, and `POST /api/v1/characters/{characterId}/select`.
+The API exposes `/health` (process liveness), `/health/ready` (PostgreSQL readiness), `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and `GET /api/v1/account/me`. Public realm discovery is available at `GET /api/v1/realms`; authenticated character routes are `GET /api/v1/characters`, `POST /api/v1/characters`, and `POST /api/v1/characters/{characterId}/select`. Castle economy routes are `GET /api/v1/characters/{characterId}/castle` and `POST /api/v1/characters/{characterId}/castle/buildings/{buildingId}/upgrade` (JSON body: `idempotencyKey`). The castle read accrues production up to the Warehouse offline cap, completes due construction, and returns resource balances, building levels, and active queues. Upgrade commands debit resources, write the ledger, and reserve one of three queues in one transaction.
 
 Register/login requests use JSON with `email` and `password`. Passwords must be 12–256 characters. Successful responses return a 14-day bearer access token. Send it as `Authorization: Bearer <token>` to access the account endpoint.
 
