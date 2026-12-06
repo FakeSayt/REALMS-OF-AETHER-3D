@@ -99,4 +99,4 @@ The pure C# `Realms.Core.Military.BattleSimulator` runs deterministic, server-si
 - Attack, defense, health, troop quantity, damage dealt/taken, survivors, round log, remaining power, and winner are returned in a battle report.
 - The simulation has a bounded round count and no client-controlled combat outcomes.
 
-This is the first combat-resolution slice. Persistent March dispatch, battle report storage, hospital casualty distribution, skills, elemental modifiers, and PvP matchmaking are separate upcoming integrations.
+This is the first combat-resolution slice. Migration 0012 stores immutable squad snapshots, the round log, outcome, ruleset version, and remaining power. `BattleReportService` persists reports from trusted server-side resolution and exposes authenticated history at `GET /api/v1/characters/{characterId}/battles?limit=25`. The Unity client cannot submit a result; the save method accepts only server-created simulation objects. March loading/dispatch, casualty distribution, skills, elemental modifiers, and PvP matchmaking remain upcoming integrations.
