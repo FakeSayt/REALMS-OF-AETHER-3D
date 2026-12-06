@@ -122,6 +122,8 @@ public sealed class MarchBattleService(
             await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
             if (existing.Value.Winner == "attacker")
                 await GrantMonsterRewardsAsync(characterId, monsterObjectId, existing.Value.ReportId, cancellationToken);
+            await (experience ?? new ImmortalExperienceService(dataSource))
+                .AwardBattleExperienceAsync(existing.Value.ReportId, cancellationToken);
             return existing.Value.ReportId;
         }
 
