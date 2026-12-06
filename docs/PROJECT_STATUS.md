@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0031 committed.
-- Latest backend CI: run 47672989787, commit 7badcd315b4ba94fc5a67f1da821f8cfd3a17e08, completed successfully: migrations 0001–0030 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 62 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle/realm management, event scheduling, admin troop allocation, atomic reward bundles, chat moderation and audit/idempotency. Unity scripts are not compiled by this backend workflow.
+- Latest backend CI: run 47673387294, commit 9fb3558001b3ed4b98d86d14bb27d5216edc058d, completed successfully: migrations 0001–0031 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 63 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle/realm management, event scheduling, admin troop allocation, atomic reward bundles, chat moderation and audit/idempotency. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -150,7 +150,7 @@ The current admin console, role controls, player management, grants, progression
 - Global maintenance mode is stored in PostgreSQL and can be enabled/disabled by owner/administrator with a reason and audit record. While enabled, player API routes return HTTP 503 with the configured message; login/logout, health checks and role-protected admin routes remain available, while new registrations are blocked.
 - Operational analytics shows total/active accounts, active characters, open realms, recent chat messages and admin actions. It does not report online presence, revenue or retention.
 - Still missing from the full operations dashboard: realm capacity/cloud provisioning and merge/migration, event workers/rewards/participation, online/revenue/retention analytics, item consumption/effects, advanced moderation and payment workflows.
-- Latest backend CI: run 47672989787, commit 7badcd315b4ba94fc5a67f1da821f8cfd3a17e08, success — migrations 0001–0030, PostgreSQL schema smoke checks, .NET Release build and all 62 tests passed. A separate CI step validates admin UI JavaScript syntax and verifies the hosted copy matches the source. CI does not compile Unity.
+- Latest backend CI: run 47673387294, commit 9fb3558001b3ed4b98d86d14bb27d5216edc058d, success — migrations 0001–0031, PostgreSQL schema smoke checks, .NET Release build and all 63 tests passed. A separate CI step validates admin UI JavaScript syntax and verifies the hosted copy matches the source. CI does not compile Unity.
 
 ## Not implemented / planned
 
