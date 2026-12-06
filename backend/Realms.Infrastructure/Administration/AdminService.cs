@@ -1191,13 +1191,9 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         DateTimeOffset createdAt;
         int activeCharacters;
         await using (var read = new NpgsqlCommand("""
-            SELECT r.status, r.slug, r.display_name, r.created_at,
-                   count(pc.id) FILTER (WHERE pc.deleted_at IS NULL)::int
-              FROM realms r
-              LEFT JOIN player_characters pc ON pc.realm_id = r.id
-             WHERE r.id = @id
-             GROUP BY r.id
-             FOR UPDATE OF r;
+            SELECT status, slug, display_name, created_at
+              FROM realms WHERE id = @id
+             FOR UPDATE;
             """, connection, transaction))
         {
             read.Parameters.AddWithValue("id", realmId);
@@ -1208,7 +1204,15 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             slug = reader.GetString(1);
             name = reader.GetString(2);
             createdAt = reader.GetFieldValue<DateTimeOffset>(3);
-            activeCharacters = reader.GetInt32(4);
+        }
+
+        await using (var countCharacters = new NpgsqlCommand("""
+            SELECT count(*)::int FROM player_characters
+             WHERE realm_id = @id AND deleted_at IS NULL;
+            """, connection, transaction))
+        {
+            countCharacters.Parameters.AddWithValue("id", realmId);
+            activeCharacters = Convert.ToInt32(await countCharacters.ExecuteScalarAsync(ct));
         }
 
         if (currentStatus == "closed")
