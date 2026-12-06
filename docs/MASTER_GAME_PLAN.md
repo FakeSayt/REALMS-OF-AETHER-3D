@@ -93,16 +93,16 @@ The experience combines:
 
 ### Administration
 Planned roles: owner, administrator, moderator, support, event manager.
-Planned capabilities:
+Planned capabilities (some now implemented in the development console):
 - Grant existing items and arbitrary quantities.
-- Create custom reward bundles and custom items.
-- Edit player levels, STP, resources, Immortals, dragons and troops.
+- Create reusable resource/item/troop reward bundles and custom items.
+- Edit player levels, Castle level, resources, Immortals, Dragons and troops; manage March/garrison troop allocations.
 - Send messages/rewards to all players on a server.
 - Create, close, merge and migrate servers.
 - Plan events, promotions and seasons.
 - Complete admin action history and safe reversal of selected changes.
 - Analytics for online population, revenue, activity, retention and server populations.
-- Maintenance mode, login blocking and player messages.
+- Global maintenance mode with a player-facing message; player API routes return 503 while owner/administrator access remains available. New registrations are blocked during maintenance.
 - Separate test servers and reward testing before publication.
 - Backend-enforced permissions and audit for every privileged operation; extra confirmation for dangerous actions.
 
@@ -196,15 +196,17 @@ Manual PayPal workflow until a formal provider integration is explicitly approve
 
 ### Admin and chat implementation checkpoint (2026-12-06)
 
-First implementation foundation exists in migration 0023 and backend source:
-- RBAC role assignments and append-only admin audit log.
-- Explicit environment-configured owner bootstrap; no hardcoded default credentials.
-- Same-origin admin web prototype at `/admin/` with login, role display and audit viewing.
-- Realm world chat persistence/API, authenticated character ownership, request rate limiting, and `/help` plus audited `/announce` commands.
-- Unity development HUD chat integration source.
+The development admin console at `/admin/` has a growing server-authoritative feature set:
+- RBAC roles (owner, administrator, moderator, support, event_manager), environment-configured owner bootstrap and append-only audit log.
+- Player search, account lock/unlock with session revocation, resource/item/troop grants, custom item definitions, Immortal/Dragon grants and progression editing, and Castle level editing.
+- Troop inventory/assignment discovery and transactional March/garrison allocation editor; aggregate healthy troop limits are enforced.
+- Reusable resource/item/troop reward bundles with atomic multi-ledger delivery and idempotent retries.
+- Logical realm lifecycle, scheduled event records, operational database-count analytics and audited global maintenance mode.
+- World chat, `/help`, role-gated `/announce`, timed `/mute` and `/unmute`; Unity development HUD chat source.
+- CI migration 0031 and the current backend suite pass: 63/63 tests. CI also checks inline admin JavaScript syntax and verifies the hosted page matches the source.
 
-This is not the complete administration feature set. All player/account/economy/server/event/analytics/moderation/support/payment workflows listed above remain staged work and must be implemented as individually permission-checked, audited backend operations before they appear as active controls in the panel. Do not expose fake or client-only admin controls.
-
+This is still a development console, not a deployed production service. Outstanding administration work includes cloud realm provisioning/merge/migration, automated event workers and reward participation, online/revenue/retention telemetry, item consumption/effects, alliance/private chat, advanced moderation, support tools, payment workflows and safe reversal of selected operations. Do not expose fake or client-only controls.
+ 
 ### 3.9 Admin website and operations
 Separate web app with RBAC, owner controls, player/account/character search, controlled grants/adjustments with reason codes, custom items/bundles, server/realm operations, events/seasons/news/promotions, analytics, maintenance, player support, audit and safe reversals.
 Keep test and production realms isolated.
