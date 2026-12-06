@@ -89,6 +89,7 @@ namespace RealmsOfAether.Client.World
 
         public void LoadMap(int radius = 12)
         {
+            if (!IsConfigured()) return;
             var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId)
                 + "/world?radius=" + Mathf.Clamp(radius, 1, 20);
             StartCoroutine(Send("GET", path, null,
@@ -98,6 +99,7 @@ namespace RealmsOfAether.Client.World
         public void DispatchMarch(string marchId, string targetObjectId,
             string mission, string idempotencyKey)
         {
+            if (!IsConfigured()) return;
             var payload = new DispatchMarchPayload
             {
                 targetObjectId = targetObjectId,
@@ -113,6 +115,7 @@ namespace RealmsOfAether.Client.World
 
         public void RefreshJourney(string marchId)
         {
+            if (!IsConfigured()) return;
             var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId)
                 + "/world/marches/" + Uri.EscapeDataString(marchId);
             StartCoroutine(Send("GET", path, null,
@@ -121,10 +124,23 @@ namespace RealmsOfAether.Client.World
 
         public void ReturnMarch(string marchId)
         {
+            if (!IsConfigured()) return;
             var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId)
                 + "/world/marches/" + Uri.EscapeDataString(marchId) + "/return";
             StartCoroutine(Send("POST", path, "{}", 
                 response => JourneyUpdated?.Invoke(JsonUtility.FromJson<MarchJourneyResponseDto>(response))));
+        }
+
+        private bool IsConfigured()
+        {
+            if (string.IsNullOrWhiteSpace(baseUrl)
+                || string.IsNullOrWhiteSpace(characterId)
+                || string.IsNullOrWhiteSpace(accessToken))
+            {
+                RequestFailed?.Invoke("Configure the world map API URL, active character ID, and bearer token first.");
+                return false;
+            }
+            return true;
         }
 
         private IEnumerator Send(string method, string path, string body, Action<string> onSuccess)
