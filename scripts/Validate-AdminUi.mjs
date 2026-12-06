@@ -11,6 +11,8 @@ if (source !== hosted) {
 }
 
 const requiredIds = [
+  "maintenancePanel",
+  "maintenanceEnabled",
   "troopAllocationAdminPanel",
   "rewardBundleAdminPanel",
   "allocationTarget",
