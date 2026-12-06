@@ -101,6 +101,7 @@ Apply in ascending order to a new disposable/local DB:
 - 0020 Immortal role skills and progression state
 - 0021 audited/idempotent Immortal skill upgrade history
 - 0022 exact-once Immortal battle experience ledger
+- 0023 admin RBAC, append-only audit log and realm chat
 
 CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to production. Never rerun on an already migrated database. Never edit an applied migration; add a new numbered migration.
 
@@ -110,6 +111,14 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - `scripts/Build-Windows-Playtest.ps1` finds a Unity Editor installation (or accepts `-UnityEditorPath`), invokes `RealmsOfAether.Editor.WorldMapPrototypeSceneBuilder.BuildWindowsPlaytest`, and expects `unity-client/Builds/Windows/REALMS_OF_AETHER_3D.exe`.
 - Unity baseline is 6000.0.0f1; Windows Build Support and an activated Editor license are required. The scripts are committed but have not yet been executed/validated here. Do not claim a playable Windows build exists until the script succeeds and the game is tested.
 - Detailed steps: `docs/PLAYTEST_GUIDE.md` and `scripts/README.md`.
+
+
+### Admin console and chat
+- API-hosted development console: `/admin/`; source page: `admin-web/index.html`.
+- RBAC roles: owner, administrator, moderator, support, event_manager. Initial owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no secrets are committed and no production owner is provisioned.
+- Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), world chat, `/help`, role-gated `/announce`.
+- Not yet implemented: resource/item grants, player progression edits, realm lifecycle tools, events, analytics, full moderation and alliance chat.
+- Latest backend CI run: 47665978637, commit 6fa7f3664e380ad02f218184928846b89013a28b, success (migrations, schema check, .NET Release build and tests). This does not compile Unity or verify the web UI in a real browser.
 
 ### Unity
 - Project: unity-client/
