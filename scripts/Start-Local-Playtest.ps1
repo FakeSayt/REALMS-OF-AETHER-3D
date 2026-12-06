@@ -7,8 +7,14 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
-if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+$dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+if (-not $dotnet) {
     throw ".NET 10 SDK is required. Install it from https://dotnet.microsoft.com/download/dotnet/10.0"
+}
+
+$installedSdks = & dotnet --list-sdks
+if ($LASTEXITCODE -ne 0 -or -not ($installedSdks | Where-Object { $_ -match '^10\\.' })) {
+    throw ".NET 10 SDK was not found. Install the .NET 10 SDK, then rerun this script."
 }
 
 if (-not $SkipDatabase) {
