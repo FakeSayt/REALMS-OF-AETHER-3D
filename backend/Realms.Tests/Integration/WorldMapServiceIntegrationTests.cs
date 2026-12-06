@@ -278,6 +278,14 @@ public sealed class WorldMapServiceIntegrationTests
 
         await using var dataSource = NpgsqlDataSource.Create(connectionString);
         var (accountId, characterId, marchId, realmId) = await CreateCharacterAsync(dataSource);
+        await using (var seedExperience = await dataSource.OpenConnectionAsync())
+        await using (var seed = new NpgsqlCommand("""
+            UPDATE character_immortals SET experience = 90 WHERE character_id = @character_id;
+            """, seedExperience))
+        {
+            seed.Parameters.AddWithValue("character_id", characterId);
+            Assert.Equal(5, await seed.ExecuteNonQueryAsync());
+        }
         var monsterId = await FindActiveMonsterAsync(dataSource, realmId);
         var world = new WorldMapService(dataSource);
         var reports = new BattleReportService(dataSource);
@@ -320,8 +328,8 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.NotNull(roster);
         Assert.All(roster, immortal =>
         {
-            Assert.Equal(winner == "attacker" ? 75L : 50L, immortal.Experience);
-            Assert.Equal((short)1, immortal.Level);
+            Assert.Equal(90L + (winner == "attacker" ? 75L : 50L), immortal.Experience);
+            Assert.Equal((short)2, immortal.Level);
         });
     }
 
