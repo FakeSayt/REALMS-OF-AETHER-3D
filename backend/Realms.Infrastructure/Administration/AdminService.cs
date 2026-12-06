@@ -918,10 +918,10 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         }
 
         await using (var prior = new NpgsqlCommand("""
-            SELECT grant.character_id, grant.dragon_id, grant.dragon_definition_id,
-                   definition.display_name, grant.reason
-              FROM admin_dragon_grants grant
-              JOIN dragon_definitions definition ON definition.id = grant.dragon_definition_id
+            SELECT g.character_id, g.dragon_id, g.dragon_definition_id,
+                   definition.display_name, g.reason
+              FROM admin_dragon_grants g
+              JOIN dragon_definitions definition ON definition.id = g.dragon_definition_id
              WHERE grant.idempotency_key = @key;
             """, connection, transaction))
         {
