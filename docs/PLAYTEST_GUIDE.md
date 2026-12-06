@@ -164,6 +164,16 @@ The API command binds to all local interfaces so another device on the same trus
 
 The backend controls travel arrival using database time. A client cannot skip the travel timer. The first March needs its five Immortal slots filled; new characters receive a starter formation automatically.
 
+
+## Admin console and chat (development)
+
+- Open the admin console at `http://localhost:5000/admin/` while the local API is running.
+- Create the first local owner through the secure bootstrap environment variables documented in the project status/recovery runbook; use a unique password of at least 16 characters. Never put credentials in source control.
+- After login, the console shows the assigned roles and recent audit events. Owner/administrator/support can search by email or active character nickname.
+- Owner/administrator can lock or unlock a player account. Supply a reason; locking revokes all active sessions. Owner accounts cannot be locked through player moderation.
+- In-game world chat is available from the Unity development HUD. `/help` lists commands; `/announce <message>` is restricted to owner, administrator and event_manager.
+- This is a partial development console. Do not treat it as a complete admin dashboard or expose the development API publicly.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
