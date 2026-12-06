@@ -437,7 +437,52 @@ public sealed class MarchBattleService(
                           AND owned.immortal_id = ci.id
                           AND skill.effect_key = 'execute_damage_pct'
                           AND skill.unlock_immortal_level <= ci.level
-                   ), 0)::numeric(8,4) AS execute_damage_bonus_pct
+                   ), 0)::numeric(8,4) AS execute_damage_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM march_immortal_slots aura_slot
+                         JOIN character_immortal_skills owned
+                           ON owned.character_id = aura_slot.character_id
+                          AND owned.immortal_id = aura_slot.immortal_id
+                         JOIN character_immortals aura_immortal
+                           ON aura_immortal.id = owned.immortal_id
+                          AND aura_immortal.character_id = owned.character_id
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE aura_slot.march_id = mi.march_id
+                          AND aura_slot.character_id = mi.character_id
+                          AND skill.effect_key = 'ally_attack_pct'
+                          AND skill.unlock_immortal_level <= aura_immortal.level
+                   ), 0)::numeric(8,4) AS ally_attack_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM march_immortal_slots aura_slot
+                         JOIN character_immortal_skills owned
+                           ON owned.character_id = aura_slot.character_id
+                          AND owned.immortal_id = aura_slot.immortal_id
+                         JOIN character_immortals aura_immortal
+                           ON aura_immortal.id = owned.immortal_id
+                          AND aura_immortal.character_id = owned.character_id
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE aura_slot.march_id = mi.march_id
+                          AND aura_slot.character_id = mi.character_id
+                          AND skill.effect_key = 'ally_defense_pct'
+                          AND skill.unlock_immortal_level <= aura_immortal.level
+                   ), 0)::numeric(8,4) AS ally_defense_bonus_pct,
+                   COALESCE((
+                       SELECT SUM(skill.effect_per_level * owned.level)
+                         FROM march_immortal_slots aura_slot
+                         JOIN character_immortal_skills owned
+                           ON owned.character_id = aura_slot.character_id
+                          AND owned.immortal_id = aura_slot.immortal_id
+                         JOIN character_immortals aura_immortal
+                           ON aura_immortal.id = owned.immortal_id
+                          AND aura_immortal.character_id = owned.character_id
+                         JOIN immortal_skill_definitions skill ON skill.id = owned.skill_id
+                        WHERE aura_slot.march_id = mi.march_id
+                          AND aura_slot.character_id = mi.character_id
+                          AND skill.effect_key = 'ally_health_pct'
+                          AND skill.unlock_immortal_level <= aura_immortal.level
+                   ), 0)::numeric(8,4) AS ally_health_bonus_pct
               FROM march_immortal_slots mi
               JOIN character_immortals ci
                 ON ci.id = mi.immortal_id AND ci.character_id = mi.character_id
@@ -455,9 +500,9 @@ public sealed class MarchBattleService(
                 var levelScale = 1d + (level - 1) * 0.05d;
                 // Stat and back-row damage bonuses are applied server-side. Healing,
                 // execute and team-aura effects remain future simulator work.
-                var attackScale = levelScale * (1d + (double)reader.GetDecimal(7));
-                var defenseScale = levelScale * (1d + (double)reader.GetDecimal(8));
-                var healthScale = levelScale * (1d + (double)reader.GetDecimal(9));
+                var attackScale = levelScale * (1d + (double)reader.GetDecimal(7) + (double)reader.GetDecimal(12));
+                var defenseScale = levelScale * (1d + (double)reader.GetDecimal(8) + (double)reader.GetDecimal(13));
+                var healthScale = levelScale * (1d + (double)reader.GetDecimal(9) + (double)reader.GetDecimal(14));
                 var slot = reader.GetInt16(0);
                 immortals.Add(new BattleUnit(
                     $"immortal:{reader.GetGuid(1)}", reader.GetString(2),
