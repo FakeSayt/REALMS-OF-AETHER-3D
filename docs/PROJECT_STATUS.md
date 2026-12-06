@@ -146,6 +146,7 @@ The current admin console, role controls, player management, grants, progression
 - Castle level editing is implemented for owner/administrator: it updates the character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
 - Immortal and Dragon admin roster endpoints list owned unit IDs and current level/stars/XP. Owner/administrator can edit level (1–100), stars (1–6) and XP (0–1,000,000,000,000); each change is transactional and audited.
 - Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
+- Event scheduling is implemented for owner/administrator/event_manager: create draft events, set schedule, and move through draft → scheduled → active → ended/cancelled. Changes are audited; no automatic event worker, player participation or rewards are wired yet.
 - Owner-only role management is implemented with audited grant/revoke operations, idempotent revocation and protection against removing the final owner.
 - Admins can grant Immortals and Dragons from their catalogs with idempotency ledgers; roster endpoints expose IDs and current stats, and owner/administrator can edit level, stars and XP.
 - The admin panel is still a development console, not a complete operations dashboard. Basic realm creation/status management is implemented; realm capacity, merging/migration, maintenance suspension of existing sessions, troop allocation editing, reward bundles, events, analytics, payments and advanced moderation workflows remain unimplemented.
@@ -162,7 +163,7 @@ The current admin console, role controls, player management, grants, progression
 - Final troop balance and full battle skill system/replay (T1–T10 definitions are present).
 - Full garrison defence, reinforcement, castle siege, alliances, diplomacy, territory, kingdoms and seasons.
 - Player website, shop order/payment workflow and item delivery.
-- Complete admin operations dashboard: realm capacity/merge/migration, true maintenance mode, events, analytics, item use/effects, deeper progression editing and full moderation workflows.
+- Complete admin operations dashboard: realm capacity/merge/migration, true maintenance mode, event activation/rewards/participation workers, analytics, item use/effects, deeper progression editing and full moderation workflows.
 - Google/Steam login, email verification, password reset.
 - Production hosting, deployment, monitoring, backups and load/security testing.
 
