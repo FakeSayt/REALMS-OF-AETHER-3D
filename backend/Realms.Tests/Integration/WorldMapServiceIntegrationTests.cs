@@ -39,8 +39,13 @@ public sealed class WorldMapServiceIntegrationTests
 
         var resourceType = await ReadJourneyResourceTypeAsync(dataSource, dispatched.JourneyId);
         var before = await ReadResourceBalanceAsync(dataSource, characterId, resourceType);
-        var firstGather = await service.GatherAsync(accountId, characterId, marchId);
-        var secondGather = await service.GatherAsync(accountId, characterId, marchId);
+        // Competing requests must serialize on the journey/node locks. Both callers
+        // receive the same claim, while stock and the resource ledger are updated once.
+        var gatherResults = await Task.WhenAll(
+            service.GatherAsync(accountId, characterId, marchId),
+            service.GatherAsync(accountId, characterId, marchId));
+        var firstGather = gatherResults[0];
+        var secondGather = gatherResults[1];
         var after = await ReadResourceBalanceAsync(dataSource, characterId, resourceType);
 
         Assert.Equal(firstGather, secondGather);
