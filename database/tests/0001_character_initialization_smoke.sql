@@ -125,11 +125,13 @@ BEGIN
 
     SELECT count(*) INTO row_count
       FROM world_tiles t
-      JOIN character_world_positions p
-        ON p.realm_id = t.realm_id AND p.q = t.q AND p.r = t.r
-     WHERE p.character_id = test_character;
-    IF row_count <> 1 THEN
-        RAISE EXCEPTION 'Expected the castle spawn tile to exist, found %', row_count;
+      JOIN character_world_positions p ON p.realm_id = t.realm_id
+     WHERE p.character_id = test_character
+       AND abs(t.q - p.q) <= 20
+       AND abs(t.r - p.r) <= 20
+       AND abs((t.q - p.q) + (t.r - p.r)) <= 20;
+    IF row_count < 1261 THEN
+        RAISE EXCEPTION 'Expected a radius-20 hex map around the castle (1261 tiles), found %', row_count;
     END IF;
 
     SELECT count(*) INTO row_count
