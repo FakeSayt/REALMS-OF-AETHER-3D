@@ -110,8 +110,8 @@ Unity scripts are committed, including AccountApiClient, in-memory GameSession a
 - Workflow: .github/workflows/backend-ci.yml
 - Local PostgreSQL Compose: deployment/docker-compose.dev.yml
 - Compose credentials are development-only; never reuse in production.
-- Latest CI verified after migration 0018 and its expanded character smoke test: run 47645225324, commit 2f95b0b2, success. It includes migrations 0001–0018, PostgreSQL smoke test, Release build and automated tests:
-  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47645225324
+- Latest CI verified after adding PostgreSQL world-map integration tests: run 47649965422, commit 4bf51b3b, success. It includes migrations 0001–0018, character smoke test, Release build and 40 passing tests (including 3 PostgreSQL integration tests):
+  https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47649965422
 
 Earlier baseline CI run 47598387349, commit caed7dc2, also passed:
   https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47598387349
@@ -176,7 +176,7 @@ Open Unity:
 Start with Priority 0 in MASTER_GAME_PLAN.md:
 1. Check latest CI and main commit.
 2. Review WorldMapService, MarchBattleService, BattleCasualtyService, BattleReportService and migrations 0001–0018 for schema/SQL correctness.
-3. Add PostgreSQL integration tests for dispatch/arrival/gather/retry, PvE battle/casualties/rewards/retry and concurrent duplicate claims.
+3. PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return, wallet/ledger exact-once behavior, ownership rejection and idempotency-key mismatch. Add the next suite for PvE battle/casualties/rewards/retries, concurrency and failure injection.
 4. Verify deleted-character and realm ownership checks on every command.
 5. Fix discovered issues before expanding feature scope.
 6. Then finish Unity login/API/castle/world-map flow as Priority 1. AccountApiClient and GameSession now exist; wire them into the generated scene/HUD and validate in Unity Editor.
