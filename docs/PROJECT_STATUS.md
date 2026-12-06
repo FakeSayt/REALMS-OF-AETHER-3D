@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0029 committed.
-- Latest backend CI: run 47669344387, commit 10348e48d5568642f8779fa6f2e5ba8fad9200bc, completed successfully: migrations 0001–0029 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 60 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
+- Latest backend CI: run 47669370005, commit aa669021bbc48e13a347f051a193747dc2ee7fea, completed successfully: migrations 0001–0029 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 61 tests passed. Integration coverage includes resource/item/troop grants, Immortal/Dragon grants and progression editing, Castle editing, role management, chat moderation, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
