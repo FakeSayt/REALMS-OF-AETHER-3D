@@ -146,7 +146,7 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
                     throw new ChatRequestException("invalid_announcement", "Announcement must contain 1-400 characters.");
                 await using var transaction = await connection.BeginTransactionAsync(ct);
                 var inserted = await InsertInTransactionAsync(connection, transaction, identity.RealmId,
-                    "system", null, null, "Realm Announcement", announcement, "system", ct);
+                    "world", null, null, "Realm Announcement", announcement, "system", ct);
                 await AdminService.WriteAuditAsync(connection, transaction, accountId, "chat.announce",
                     "realm", identity.RealmId.ToString(), "Announcement sent from in-game chat",
                     JsonSerializer.Serialize(new { characterId, length = announcement.Length }), ct);
