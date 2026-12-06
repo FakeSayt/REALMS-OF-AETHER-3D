@@ -6,11 +6,14 @@ Last updated: 2026-12-06
 
 - [x] Confirm repository and default branch
 - [x] Initialize project README
-- [ ] Add architecture and development conventions
-- [ ] Add backend solution and first buildable API
-- [ ] Add database migrations
+- [x] Add architecture and development conventions
+- [x] Add .NET 10 backend solution structure
+- [x] Add initial ASP.NET Core health endpoint
+- [x] Add core resource value object and unit test cases
+- [ ] Run .NET restore/build/test in a real development environment
+- [ ] Add PostgreSQL connection and first migrations
 - [ ] Add Unity client project and first playable scene
-- [ ] Add automated tests and CI
+- [ ] Add CI pipeline
 
 ## Confirmed game decisions
 
@@ -45,7 +48,20 @@ Last updated: 2026-12-06
 
 ## Implementation status
 
-Only repository documentation has been committed so far. The game systems described above are design requirements, not yet implemented or tested code. Do not mark a system complete until its source, tests, and integration are present in this repository.
+Committed to the repository:
+- Project README and development rules
+- Technical architecture and first-playable vertical-slice plan
+- .NET 10 solution with API, Core, and Tests projects
+- ASP.NET Core root and health endpoints
+- Initial immutable resource wallet domain model
+- Unit test cases for wallet invariants
+
+Not yet verified:
+- No build, package restore, or test run has been executed in this environment.
+- No PostgreSQL migration or live database exists yet.
+- No Unity project, playable scene, website, or deployed server has been created yet.
+
+The remaining game systems above are design requirements, not completed features. A system is only complete after source, tests, and integration are present and verified.
 
 ## Development rules
 
