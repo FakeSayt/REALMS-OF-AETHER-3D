@@ -12,6 +12,83 @@ namespace Realms.Tests.Integration;
 public sealed class WorldMapServiceIntegrationTests
 {
     [Fact]
+    public async Task ImmortalSkillUpgradeSpendsGoldOnceAndIsIdempotent()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        Guid immortalId;
+        string skillId;
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            await using (var seed = new NpgsqlCommand("""
+                UPDATE character_resources SET amount = 10000
+                 WHERE character_id = @character_id AND resource_type = 'gold';
+                SELECT ci.id, skill.id
+                  FROM character_immortals ci
+                  JOIN immortal_definitions definition
+                    ON definition.id = ci.immortal_definition_id
+                  JOIN immortal_skill_definitions skill
+                    ON skill.role = definition.role AND skill.unlock_immortal_level <= ci.level
+                 WHERE ci.character_id = @character_id
+                 ORDER BY ci.acquired_at, skill.id
+                 LIMIT 1;
+                """, connection))
+            {
+                seed.Parameters.AddWithValue("character_id", characterId);
+                await using var reader = await seed.ExecuteReaderAsync();
+                Assert.True(await reader.ReadAsync());
+                immortalId = reader.GetGuid(0);
+                skillId = reader.GetString(1);
+            }
+        }
+
+        var service = new ImmortalSkillUpgradeService(dataSource);
+        const string key = "integration-immortal-skill-upgrade-008";
+        var first = await service.UpgradeSkillAsync(accountId, characterId, immortalId, skillId, key);
+        var retry = await service.UpgradeSkillAsync(accountId, characterId, immortalId, skillId, key);
+
+        Assert.Equal((short)0, first.PreviousLevel);
+        Assert.Equal((short)1, first.NewLevel);
+        Assert.True(retry.AlreadyProcessed);
+        Assert.Equal(first.NewLevel, retry.NewLevel);
+        Assert.Equal(1, await ReadImmortalSkillLevelAsync(dataSource, characterId, immortalId, skillId));
+        Assert.Equal(10000 - first.GoldCost, await ReadResourceBalanceAsync(dataSource, characterId, "gold"));
+        Assert.Equal(1, await CountImmortalSkillUpgradeLedgerEntriesAsync(dataSource, characterId, key));
+    }
+
+    private static async Task<int> ReadImmortalSkillLevelAsync(
+        NpgsqlDataSource dataSource, Guid characterId, Guid immortalId, string skillId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT level FROM character_immortal_skills
+             WHERE character_id = @character_id AND immortal_id = @immortal_id AND skill_id = @skill_id;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("immortal_id", immortalId);
+        command.Parameters.AddWithValue("skill_id", skillId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<int> CountImmortalSkillUpgradeLedgerEntriesAsync(
+        NpgsqlDataSource dataSource, Guid characterId, string idempotencyKey)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM resource_transactions
+             WHERE character_id = @character_id AND reason = 'immortal_skill_upgrade'
+               AND idempotency_key = @key;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("key", $"immortal-skill:{characterId:N}:{idempotencyKey}:gold");
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task ImmortalRosterReturnsOwnedImmortalsAndRoleSkills()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
