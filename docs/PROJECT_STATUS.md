@@ -100,6 +100,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
 ## Administration and social systems — first foundation committed; partial prototype
+- Latest admin/chat CI: run 47662223376, commit 540495fba00db67529ea171c761259d70318a1e6, completed successfully. PostgreSQL migrations, Release build and test steps all passed after adding the audited owner-bootstrap grant. Unity remains uncompiled/unverified.
+
 - Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
 
 
