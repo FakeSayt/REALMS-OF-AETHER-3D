@@ -617,6 +617,34 @@ adminRoutes.MapGet("/players", async (string? query, int? limit, HttpContext con
     }
 });
 
+
+adminRoutes.MapPost("/players/{accountId:guid}/status", async (Guid accountId, SetAdminPlayerStatusRequest request,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        await admins.SetPlayerStatusAsync(actor.AccountId, accountId, request.Status, request.Reason, ct);
+        return Results.NoContent();
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new { error = "account_not_found" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "status_change_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_status_request", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -681,3 +709,5 @@ public sealed record DispatchMarchRequest(Guid TargetObjectId, string Mission, s
 public sealed record ResolveMonsterBattleRequest(Guid AttackerMarchId, Guid MonsterObjectId, string IdempotencyKey);
 
 internal sealed record UpgradeImmortalSkillRequest(string IdempotencyKey);
+
+internal sealed record SetAdminPlayerStatusRequest(string Status, string Reason);
