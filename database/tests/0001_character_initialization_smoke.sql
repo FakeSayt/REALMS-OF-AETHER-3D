@@ -79,6 +79,30 @@ BEGIN
     END IF;
 
     SELECT count(*) INTO row_count
+      FROM character_immortals
+     WHERE character_id = test_character;
+    IF row_count <> 5 THEN
+        RAISE EXCEPTION 'Expected 5 starter Immortals, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM march_immortal_slots slots
+      JOIN character_marches marches ON marches.id = slots.march_id
+     WHERE slots.character_id = test_character
+       AND marches.march_number = 1;
+    IF row_count <> 5 THEN
+        RAISE EXCEPTION 'Expected March I to start with 5 assigned Immortals, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM character_marches
+     WHERE character_id = test_character
+       AND march_number = 1 AND is_unlocked = TRUE;
+    IF row_count <> 1 THEN
+        RAISE EXCEPTION 'Expected March I to be unlocked for a new character';
+    END IF;
+
+    SELECT count(*) INTO row_count
       FROM character_research
      WHERE character_id = test_character;
     IF row_count <> 20 THEN
