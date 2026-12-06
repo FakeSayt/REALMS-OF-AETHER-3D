@@ -12,7 +12,7 @@ namespace RealmsOfAether.Client
         public string name;
         public string description;
         public string effectKey;
-        public decimal effectPerLevel;
+        public float effectPerLevel;
         public int level;
         public int maxLevel;
         public int unlockImmortalLevel;
