@@ -31,6 +31,7 @@ namespace RealmsOfAether.Client
         private string selectedTargetId = "";
         private string selectedMarchId = "";
         private MarchJourneyResponseDto activeJourney;
+        private BattleReportDetailDto latestBattleReport;
 
         private void Awake()
         {
@@ -60,6 +61,7 @@ namespace RealmsOfAether.Client
             {
                 worldApi.RequestFailed += OnRequestFailed;
                 worldApi.BattleResolved += OnBattleResolved;
+                worldApi.BattleReportLoaded += OnBattleReportLoaded;
                 worldApi.ResourcesGathered += OnResourcesGathered;
                 worldApi.MapLoaded += OnWorldMapLoaded;
                 worldApi.MarchesLoaded += OnMarchesLoaded;
@@ -87,6 +89,7 @@ namespace RealmsOfAether.Client
             {
                 worldApi.RequestFailed -= OnRequestFailed;
                 worldApi.BattleResolved -= OnBattleResolved;
+                worldApi.BattleReportLoaded -= OnBattleReportLoaded;
                 worldApi.ResourcesGathered -= OnResourcesGathered;
                 worldApi.MapLoaded -= OnWorldMapLoaded;
                 worldApi.MarchesLoaded -= OnMarchesLoaded;
@@ -248,6 +251,12 @@ namespace RealmsOfAether.Client
                 }
                 GUI.enabled = true;
 
+                if (latestBattleReport != null)
+                    GUILayout.Label("Last battle: " + latestBattleReport.winnerSide.ToUpperInvariant()
+                        + " • " + latestBattleReport.battleType + " • " + latestBattleReport.rounds
+                        + " rounds • remaining power " + latestBattleReport.attackerPowerRemaining
+                        + " / " + latestBattleReport.defenderPowerRemaining);
+
                 if (activeJourney != null)
                 {
                     GUILayout.Label("March: " + activeJourney.state + " • " + activeJourney.targetName
@@ -406,7 +415,17 @@ namespace RealmsOfAether.Client
 
         private void OnBattleResolved(BattleReportResponseDto report)
         {
-            if (report != null) message = "Battle report saved: " + report.reportId;
+            if (report == null) return;
+            message = "Battle report saved. Loading battle result…";
+            worldApi?.LoadBattleReport(report.reportId);
+        }
+
+        private void OnBattleReportLoaded(BattleReportDetailDto report)
+        {
+            latestBattleReport = report;
+            if (report != null)
+                message = "Battle finished: " + report.winnerSide + " after "
+                    + report.rounds + " rounds.";
         }
 
         private void OnResourcesGathered(GatherResultDto result)
