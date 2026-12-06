@@ -6,6 +6,7 @@ using Realms.Infrastructure.Authentication;
 using Realms.Infrastructure.Characters;
 using Realms.Infrastructure.Economy;
 using Realms.Infrastructure.Research;
+using Realms.Infrastructure.Military;
 
 namespace Realms.Infrastructure;
 
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<CharacterService>();
         services.AddScoped<CastleEconomyService>();
         services.AddScoped<AcademyResearchService>();
+        services.AddScoped<TroopTrainingService>();
         return services;
     }
 }
