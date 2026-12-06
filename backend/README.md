@@ -124,7 +124,7 @@ Authenticated API routes:
 - `GET /api/v1/characters/{characterId}/world/marches/{marchId}` — read journey and process an arrival only when database time says it is due.
 - `POST /api/v1/characters/{characterId}/world/marches/{marchId}/return` — order a March at its destination to return.
 
-Hex distance uses axial coordinates. Initial travel tuning is 60 seconds per hex, reduced by speed bonuses in the pure calculator (minimum 15 seconds per hex); no technology or troop speed bonuses are yet wired into dispatch. Arrival processing is currently request-driven rather than a background worker. Dispatch, arrival, and return are persisted and account-scoped. PvP can be resolved once two Marches are at the same hex; PvE monster resolution, gathering rewards, and reinforcement effects are not yet connected to arrival. March movement uses a single outbound/return journey record; visual interpolation and live map movement are Unity client work.
+Hex distance uses axial coordinates. Initial travel tuning is 60 seconds per hex, reduced by speed bonuses in the pure calculator (minimum 15 seconds per hex); no technology or troop speed bonuses are yet wired into dispatch. Arrival processing is currently request-driven rather than a background worker. Dispatch, arrival, and return are persisted and account-scoped. PvP can be resolved once two Marches are at the same hex; PvE monster resolution, gathering rewards, and reinforcement effects are not yet connected to arrival. March movement uses a single outbound/return journey record. Unity now contains a hex-map renderer, API client, and March timestamp-based animator; these scripts have not yet been imported or tested in Unity Editor.
 
 
 ### PvE monster battles
