@@ -10,7 +10,7 @@ Last updated: 2026-12-06
 - [x] Add .NET 10 backend solution structure
 - [x] Add initial ASP.NET Core health endpoint
 - [x] Add core resource value objects and unit test cases
-- [x] Add PostgreSQL migrations 0001–0008 for accounts, characters, resources, castle, troop training, Immortals, dragons, Marches, bearer sessions, and production
+- [x] Add PostgreSQL migrations 0001–0010 for accounts, characters, resources, castle, troop training, Immortals, dragons, Marches, bearer sessions, and production
 - [x] Add building upgrade and troop training quote calculators with test cases
 - [x] Add March formation validator and test cases
 - [x] Add Unity 6 project skeleton, camera controller, HUD, and castle scene generator
@@ -23,7 +23,8 @@ Last updated: 2026-12-06
 - [x] Pass CI again after adding realm and character endpoints
 - [x] Pass CI after adding economy production calculations, castle API, and construction service
 - [x] Execute all PostgreSQL migrations 0001–0008 against a disposable PostgreSQL 17 service in GitHub Actions
-- [ ] Execute migrations 0001–0008 against a disposable PostgreSQL database
+- [x] Execute migrations 0001–0009 against PostgreSQL 17 in GitHub Actions
+- [ ] Verify migration 0010 and the latest Academy API changes in GitHub Actions
 - [ ] Open the Unity project and generate/save the prototype scene
 
 ## Confirmed game decisions
@@ -75,7 +76,7 @@ Committed to the repository:
 - Public open-realm discovery endpoint
 - Authenticated character list, creation, and selection endpoints
 - Database-enforced limit of three active characters per account per realm
-- PostgreSQL migrations 0001–0008, including production cursors and auditable starting resource grants
+- PostgreSQL migrations 0001–0010, including production cursors, starting resources, four Academy research branches, research queues/history, and backfill for existing characters
 - Local PostgreSQL 17 Docker Compose service and backend setup instructions
 - Immutable resource wallet and resource cost domain models
 - Warehouse-capped offline production calculator with fractional carry and automated tests
@@ -83,6 +84,10 @@ Committed to the repository:
 - Transactional building upgrades using three construction slots, server-calculated costs/durations, resource ledger entries, and idempotency keys
 - Initial character resource grant recorded in the resource transaction ledger
 - Authenticated castle API routes for reading resources/buildings/queues and starting upgrades
+- Academy research calculator and unit tests
+- Twenty research technologies across economy, military, defense, and dragon branches
+- Transactional Academy research service with one parallel queue, prerequisite checks, server-side costs/durations, resource ledger entries, completion history, and idempotent commands
+- Authenticated API routes for viewing research progress and starting research
 - Building upgrade and troop training quote calculators
 - March formation model and validator
 - Unit test cases for wallet, building upgrades, troop training, and formation ownership/uniqueness
@@ -90,12 +95,12 @@ Committed to the repository:
 
 Not yet verified:
 - GitHub Actions successfully completed .NET restore, Release build, and all current automated tests for the authentication milestone. Character and realm API additions also passed GitHub Actions restore, Release build, and automated tests.
-- SQL migrations have been committed but not executed against PostgreSQL.
+- SQL migrations 0001–0009 have passed the PostgreSQL 17 GitHub Actions migration job; migration 0010 is currently being verified.
 - The Unity scene generator has not been run in the Unity editor; generated scene/material assets are not yet committed.
-- No live database has been provisioned and no database migrations have been executed; API endpoints have not yet been exercised against PostgreSQL.
+- No production database has been provisioned. The database is created only as a disposable CI service; authenticated API routes have not yet been exercised end-to-end against it.
 - No production game server or deployed website exists yet.
 - Google/Steam login, email verification, and password reset are not implemented.
-- GitHub Actions run 47589375857 completed successfully: migrations 0001–0008 executed on PostgreSQL 17, .NET restore and Release build passed, and all automated tests passed. The API has not yet been exercised through database-backed integration tests.
+- GitHub Actions run 47589350792 completed successfully: migrations 0001–0008 executed on PostgreSQL 17, .NET restore and Release build passed, and all automated tests passed. Academy migration 0009 also passed its CI run. New Academy API service and migration 0010 verification are pending.
 - Troop allocation aggregate limits are not yet enforced in an application service.
 - March formation validation exists in Core, but no authenticated API command or database transaction currently invokes it.
 
