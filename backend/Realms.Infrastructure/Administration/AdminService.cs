@@ -5,7 +5,7 @@ namespace Realms.Infrastructure.Administration;
 public sealed record AdminRoleInfo(string Role, DateTimeOffset GrantedAt);
 public sealed record AdminAuditEntry(Guid Id, Guid ActorAccountId, string Action, string TargetType,
     string? TargetId, string Reason, string Details, DateTimeOffset CreatedAt);
-public sealed record AdminPlayerResult(Guid AccountId, string Email, string Status, DateTimeOffset CreatedAt, IReadOnlyList<string> Characters);
+public sealed record AdminPlayerResult(Guid AccountId, string Email, string Status, DateTimeOffset CreatedAt, IReadOnlyList<string> Characters, IReadOnlyList<string> CharacterIds);\npublic sealed record AdminResourceGrantResult(Guid CharacterId, string ResourceType, long Amount, long NewBalance, bool AlreadyProcessed);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -56,7 +56,9 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT a.id, a.email, a.status, a.created_at,
                    COALESCE(array_agg(pc.nickname ORDER BY pc.nickname)
-                       FILTER (WHERE pc.id IS NOT NULL), ARRAY[]::text[]) AS characters
+                       FILTER (WHERE pc.id IS NOT NULL), ARRAY[]::text[]) AS characters,
+                   COALESCE(array_agg(pc.id::text ORDER BY pc.nickname)
+                       FILTER (WHERE pc.id IS NOT NULL), ARRAY[]::text[]) AS character_ids
               FROM accounts a
               LEFT JOIN player_characters pc
                 ON pc.account_id = a.id AND pc.deleted_at IS NULL
@@ -77,7 +79,7 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         while (await reader.ReadAsync(ct))
             results.Add(new AdminPlayerResult(reader.GetGuid(0), reader.GetString(1),
                 reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3),
-                reader.GetFieldValue<string[]>(4)));
+                reader.GetFieldValue<string[]>(4), reader.GetFieldValue<string[]>(5)));
         return results;
     }
 
@@ -133,6 +135,118 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             "account", targetAccountId.ToString(), cleanReason,
             System.Text.Json.JsonSerializer.Serialize(new { status }), ct);
         await transaction.CommitAsync(ct);
+    }
+
+
+    public async Task<AdminResourceGrantResult> GrantResourcesAsync(
+        Guid actorId, Guid characterId, string resourceType, long amount,
+        string idempotencyKey, string reason, CancellationToken ct = default)
+    {
+        var resource = resourceType?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (resource is not ("food" or "wood" or "stone" or "gold" or "crystals"))
+            throw new ArgumentException("Unsupported resource type.", nameof(resourceType));
+        if (amount < 1 || amount > 1_000_000_000)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Grant amount must be between 1 and 1,000,000,000.");
+        var key = idempotencyKey?.Trim() ?? string.Empty;
+        if (key.Length is < 8 or > 100)
+            throw new ArgumentException("Idempotency key must contain 8 to 100 characters.", nameof(idempotencyKey));
+        var cleanReason = reason?.Trim() ?? string.Empty;
+        if (cleanReason.Length is < 5 or > 500)
+            throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
+
+        var ledgerKey = $"admin-grant:{actorId:N}:{characterId:N}:{key}";
+        var ledgerReason = $"admin_grant:{cleanReason}";
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+
+        await using (var character = new NpgsqlCommand("""
+            SELECT id FROM player_characters
+             WHERE id = @character_id AND deleted_at IS NULL
+             FOR UPDATE;
+            """, connection, transaction))
+        {
+            character.Parameters.AddWithValue("character_id", characterId);
+            if (await character.ExecuteScalarAsync(ct) is null)
+                throw new KeyNotFoundException("Active character not found.");
+        }
+
+        await using (var prior = new NpgsqlCommand("""
+            SELECT character_id, resource_type, delta, reason
+              FROM resource_transactions WHERE idempotency_key = @key;
+            """, connection, transaction))
+        {
+            prior.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await prior.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId
+                    && reader.GetString(1) == resource
+                    && reader.GetInt64(2) == amount
+                    && reader.GetString(3) == ledgerReason;
+                await reader.CloseAsync();
+                if (!same)
+                    throw new InvalidOperationException("This idempotency key was already used for a different grant.");
+                var balance = await ReadResourceBalanceAsync(connection, transaction, characterId, resource, ct);
+                await transaction.CommitAsync(ct);
+                return new AdminResourceGrantResult(characterId, resource, amount, balance, true);
+            }
+        }
+
+        var current = await ReadResourceBalanceAsync(connection, transaction, characterId, resource, ct);
+        if (current > long.MaxValue - amount)
+            throw new InvalidOperationException("Resource balance would exceed the supported limit.");
+        var updated = current + amount;
+
+        await using (var update = new NpgsqlCommand("""
+            UPDATE character_resources
+               SET amount = @amount, updated_at = now()
+             WHERE character_id = @character_id AND resource_type = @resource;
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue("amount", updated);
+            update.Parameters.AddWithValue("character_id", characterId);
+            update.Parameters.AddWithValue("resource", resource);
+            if (await update.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("Character resource wallet is incomplete.");
+        }
+
+        await using (var ledger = new NpgsqlCommand("""
+            INSERT INTO resource_transactions
+                (character_id, resource_type, delta, reason, reference_id, idempotency_key)
+            VALUES (@character_id, @resource, @delta, @reason, @actor, @key);
+            """, connection, transaction))
+        {
+            ledger.Parameters.AddWithValue("character_id", characterId);
+            ledger.Parameters.AddWithValue("resource", resource);
+            ledger.Parameters.AddWithValue("delta", amount);
+            ledger.Parameters.AddWithValue("reason", ledgerReason);
+            ledger.Parameters.AddWithValue("actor", actorId);
+            ledger.Parameters.AddWithValue("key", ledgerKey);
+            await ledger.ExecuteNonQueryAsync(ct);
+        }
+
+        await WriteAuditAsync(connection, transaction, actorId, "player.resources_granted",
+            "character", characterId.ToString(), cleanReason,
+            System.Text.Json.JsonSerializer.Serialize(new { resourceType = resource, amount, idempotencyKey = key }),
+            ct);
+        await transaction.CommitAsync(ct);
+        return new AdminResourceGrantResult(characterId, resource, amount, updated, false);
+    }
+
+    private static async Task<long> ReadResourceBalanceAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid characterId,
+        string resourceType, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT amount FROM character_resources
+             WHERE character_id = @character_id AND resource_type = @resource
+             FOR UPDATE;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("resource", resourceType);
+        var result = await command.ExecuteScalarAsync(ct);
+        return result is long balance ? balance
+            : throw new InvalidOperationException("Character resource wallet is incomplete.");
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
