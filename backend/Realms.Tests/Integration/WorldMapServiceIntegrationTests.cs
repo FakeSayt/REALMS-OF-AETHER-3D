@@ -2,6 +2,7 @@ using Npgsql;
 using Realms.Infrastructure.World;
 using Realms.Infrastructure.Military;
 using Realms.Infrastructure.Administration;
+using Realms.Infrastructure.Chat;
 using Xunit;
 
 namespace Realms.Tests.Integration;
@@ -123,6 +124,63 @@ public sealed class WorldMapServiceIntegrationTests
         }
     }
 
+
+
+    [Fact]
+    public async Task ChatMuteAndUnmuteCommandsAreRoleCheckedAndAudited()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (moderatorId, moderatorCharacterId, _, realmId) = await CreateCharacterAsync(dataSource);
+        var (targetId, targetCharacterId, _, targetRealmId) = await CreateCharacterAsync(dataSource);
+        Assert.Equal(realmId, targetRealmId);
+
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        await using (var role = new NpgsqlCommand("""
+            INSERT INTO account_admin_roles(account_id, role) VALUES (@account, 'moderator');
+            """, connection))
+        {
+            role.Parameters.AddWithValue("account", moderatorId);
+            await role.ExecuteNonQueryAsync();
+        }
+
+        string targetNickname;
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        await using (var nickname = new NpgsqlCommand(
+            "SELECT nickname FROM player_characters WHERE id = @id;", connection))
+        {
+            nickname.Parameters.AddWithValue("id", targetCharacterId);
+            targetNickname = (string)(await nickname.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Target character is missing."));
+        }
+
+        var chat = new ChatService(dataSource);
+        await chat.SendAsync(moderatorId, moderatorCharacterId,
+            $"/mute {targetNickname} 15 Integration test moderation");
+        var muted = await Assert.ThrowsAsync<ChatRequestException>(() =>
+            chat.SendAsync(targetId, targetCharacterId, "This message should be blocked."));
+        Assert.Equal("chat_muted", muted.Code);
+
+        await chat.SendAsync(moderatorId, moderatorCharacterId,
+            $"/unmute {targetNickname} Integration test unmute");
+        var accepted = await chat.SendAsync(targetId, targetCharacterId, "This message should now pass.");
+        Assert.NotNull(accepted);
+        Assert.Equal("player", accepted!.MessageType);
+
+        await using var auditConnection = await dataSource.OpenConnectionAsync();
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor
+               AND action IN ('chat.player_muted','chat.player_unmuted')
+               AND target_id = @target;
+            """, auditConnection);
+        audit.Parameters.AddWithValue("actor", moderatorId);
+        audit.Parameters.AddWithValue("target", targetId.ToString());
+        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalar()));
+    }
 
     [Fact]
     public async Task AdminTroopGrantIsAuditedAndIdempotent()
