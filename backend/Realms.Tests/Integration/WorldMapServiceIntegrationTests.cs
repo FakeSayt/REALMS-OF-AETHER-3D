@@ -82,10 +82,13 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.NotNull(arrived);
         Assert.Equal("at_target", arrived.State);
 
-        var reportId = await battles.ResolveMonsterAsync(
-            accountId, characterId, marchId, monsterId, key);
-        var retryReportId = await battles.ResolveMonsterAsync(
-            accountId, characterId, marchId, monsterId, key);
+        // Run identical commands concurrently to exercise the March row lock,
+        // report idempotency constraint, casualty marker, and reward claim.
+        var resolutions = await Task.WhenAll(
+            battles.ResolveMonsterAsync(accountId, characterId, marchId, monsterId, key),
+            battles.ResolveMonsterAsync(accountId, characterId, marchId, monsterId, key));
+        var reportId = resolutions[0];
+        var retryReportId = resolutions[1];
 
         Assert.Equal(reportId, retryReportId);
         Assert.Equal(1, await CountBattleReportsAsync(dataSource, characterId, key));
