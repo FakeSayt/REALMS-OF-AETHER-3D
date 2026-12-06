@@ -500,9 +500,11 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
                SET state = 'returning', started_at = @now, arrives_at = @arrival
               FROM player_characters c
              WHERE j.id = @journey_id AND j.character_id = c.id
-               AND c.account_id = @account_id AND j.state = 'at_target'
+               AND c.account_id = @account_id AND c.deleted_at IS NULL
+               AND j.state = 'at_target'
             RETURNING j.id, j.march_id, j.mission, j.state, j.target_object_id,
                       (SELECT display_name FROM world_objects WHERE id = j.target_object_id),
+                      j.origin_q, j.origin_r, j.target_q, j.target_r,
                       j.distance_hexes, j.started_at, j.arrives_at, j.returned_at;
             """, connection, transaction);
         command.Parameters.AddWithValue("journey_id", current.JourneyId);
