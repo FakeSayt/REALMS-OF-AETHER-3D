@@ -6,11 +6,11 @@ namespace Realms.Core.Economy;
 /// </summary>
 public sealed record ResourceWallet
 {
-    public long Food { get; }
-    public long Wood { get; }
-    public long Stone { get; }
-    public long Gold { get; }
-    public long Crystals { get; }
+    public long Food { get; private init; }
+    public long Wood { get; private init; }
+    public long Stone { get; private init; }
+    public long Gold { get; private init; }
+    public long Crystals { get; private init; }
 
     public ResourceWallet(long food, long wood, long stone, long gold, long crystals)
     {
