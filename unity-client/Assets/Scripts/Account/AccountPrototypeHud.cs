@@ -24,6 +24,7 @@ namespace RealmsOfAether.Client
         private CharacterDto[] characters = new CharacterDto[0];
         private string message = "Log in or create an account to connect to your realm.";
         private CastleStateDto castleState;
+        private Vector2 hudScroll;
         private Vector2 castleScroll;
         private Vector2 worldScroll;
         private WorldMapObjectDto[] worldObjects = new WorldMapObjectDto[0];
@@ -100,6 +101,7 @@ namespace RealmsOfAether.Client
         private void OnGUI()
         {
             GUILayout.BeginArea(new Rect(18f, 178f, 410f, Screen.height - 198f), GUI.skin.box);
+            hudScroll = GUILayout.BeginScrollView(hudScroll, GUILayout.Width(390f), GUILayout.Height(Screen.height - 220f));
             GUILayout.Label("REALMS OF AETHER • ACCOUNT");
             GUILayout.Label("Backend API URL");
             apiBaseUrl = GUILayout.TextField(apiBaseUrl);
@@ -282,6 +284,7 @@ namespace RealmsOfAether.Client
 
             GUILayout.Space(6f);
             GUILayout.Label("Status: " + message, GUI.skin.box);
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
 
