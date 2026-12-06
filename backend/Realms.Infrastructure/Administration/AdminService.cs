@@ -5,6 +5,7 @@ namespace Realms.Infrastructure.Administration;
 public sealed record AdminRoleInfo(string Role, DateTimeOffset GrantedAt);
 public sealed record AdminAuditEntry(Guid Id, Guid ActorAccountId, string Action, string TargetType,
     string? TargetId, string Reason, string Details, DateTimeOffset CreatedAt);
+public sealed record AdminPlayerResult(Guid AccountId, string Email, string Status, DateTimeOffset CreatedAt, IReadOnlyList<string> Characters);
 
 public sealed class AdminService(NpgsqlDataSource dataSource)
 {
@@ -42,6 +43,42 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("id", accountId);
         command.Parameters.AddWithValue("role", role);
         return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
+    }
+
+
+    public async Task<IReadOnlyList<AdminPlayerResult>> SearchPlayersAsync(string query, int limit = 25, CancellationToken ct = default)
+    {
+        var term = query?.Trim() ?? string.Empty;
+        if (term.Length < 2 || term.Length > 100)
+            throw new ArgumentException("Search query must contain 2 to 100 characters.", nameof(query));
+
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT a.id, a.email, a.status, a.created_at,
+                   COALESCE(array_agg(pc.nickname ORDER BY pc.nickname)
+                       FILTER (WHERE pc.id IS NOT NULL), ARRAY[]::text[]) AS characters
+              FROM accounts a
+              LEFT JOIN player_characters pc
+                ON pc.account_id = a.id AND pc.deleted_at IS NULL
+             WHERE strpos(lower(a.email), lower(@term)) > 0
+                OR EXISTS (
+                    SELECT 1 FROM player_characters matched
+                     WHERE matched.account_id = a.id
+                       AND matched.deleted_at IS NULL
+                       AND strpos(lower(matched.nickname), lower(@term)) > 0)
+             GROUP BY a.id, a.email, a.status, a.created_at
+             ORDER BY a.created_at DESC
+             LIMIT @limit;
+            """, connection);
+        command.Parameters.AddWithValue("term", term);
+        command.Parameters.AddWithValue("limit", Math.Clamp(limit, 1, 50));
+        var results = new List<AdminPlayerResult>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            results.Add(new AdminPlayerResult(reader.GetGuid(0), reader.GetString(1),
+                reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3),
+                reader.GetFieldValue<string[]>(4)));
+        return results;
     }
 
     public async Task<IReadOnlyList<AdminAuditEntry>> GetAuditAsync(int limit, CancellationToken ct = default)
