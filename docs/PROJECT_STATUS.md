@@ -133,29 +133,22 @@ The current admin console, role controls, player management, grants, progression
 
 ## Admin console and in-game chat — current implementation (2026-12-06)
 
-- The development admin console is served by the API at `/admin/` and maintained in `admin-web/index.html`.
-- Admin bootstrap is environment-variable based: `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no credentials are committed and no production owner account has been provisioned.
-- RBAC roles: owner, administrator, moderator, support and event_manager.
-- Admin identity and audit log endpoints are implemented.
-- Player search is implemented for account email and active character nickname; it is restricted to owner/administrator/support and returns no password hashes or session tokens.
-- Account lock/unlock is implemented for owner/administrator, requires a reason, records an audit event, revokes active sessions when locking, prevents self-lock and refuses to lock owner accounts.
-- In-game world chat includes `/help`, permission-checked `/announce`, and role-gated `/mute`/`/unmute` commands. Alliance chat and private messages remain pending.
-- Resource grants support Food, Wood, Stone, Gold and Crystals. Grants require owner/administrator, reason and idempotency key; wallet update, resource ledger and audit entry commit atomically. Per-command grant cap: 1,000,000,000.
-- Migration 0024 adds a seeded 10-item catalog, per-character item inventory and item transaction ledger. Admins can create custom item definitions and grant existing items, with active-definition checks, per-item stack caps, idempotency and audit records. Item consumption/effects are not yet wired into gameplay.
-- Player search includes character IDs so admins can target a character for resource/item grants. Search roles remain owner/administrator/support; grant and catalog changes are owner/administrator only.
-- Castle level editing is implemented for owner/administrator: it updates the character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
-- Immortal and Dragon admin roster endpoints list owned unit IDs and current level/stars/XP. Owner/administrator can edit level (1–100), stars (1–6) and XP (0–1,000,000,000,000); each change is transactional and audited.
-- Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
-- Event scheduling is implemented for owner/administrator/event_manager: create draft events, set schedule, and move through draft → scheduled → active → ended/cancelled. Changes are audited; no automatic event worker, player participation or rewards are wired yet.
-- Operational analytics snapshot is implemented for owner/administrator: total/active accounts, active characters, open realms, chat messages in 24h and admin actions in 24h. It does not report online users, revenue or retention because those telemetry/payment systems are not implemented.
-- Owner-only role management is implemented with audited grant/revoke operations, idempotent revocation and protection against removing the final owner or accidentally revoking the actor's own owner role.
-- Realm administration supports creating logical realms and changing planned/open/maintenance/closed status with safeguards for populated realms, the last open realm and concurrent character creation. This is not cloud server provisioning.
-- Event managers, owners and administrators can create event schedules and transition draft → scheduled → active → ended/cancelled. The schedule and state changes are audited; event execution, rewards and player participation are not yet connected.
-- Analytics overview shows account, character, open realm, recent chat and admin-action counts. It does not report live online users or revenue.
-- Admins can grant Immortals and Dragons from their catalogs with idempotency ledgers; roster endpoints expose IDs and current stats, and owner/administrator can edit level, stars and XP.
-- The admin panel is still a development console, not a complete operations dashboard. Basic realm creation/status management is implemented; realm capacity, merging/migration, maintenance suspension of existing sessions, troop allocation editing, reward bundles, events, analytics, payments and advanced moderation workflows remain unimplemented.
-- GitHub Actions run 47668892671 (commit 681a54a425e616d68e1b67f4b28e69bd02d22727) completed successfully: migrations 0001–0028, schema smoke checks, .NET Release build and all 58 tests passed. CI does not compile Unity or validate the browser UI.
-
+- Development console: API-hosted at `/admin/`, source in `admin-web/index.html`. This is not a production deployment.
+- Owner bootstrap uses `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`; no credentials are committed and no production owner account has been provisioned.
+- RBAC roles: owner, administrator, moderator, support and event_manager. Owner-only role management has audited grant/revoke, idempotent revocation, and protection against removing the final owner or revoking the acting owner's own role.
+- Player search by email/nickname is available to owner/administrator/support; results include account and character IDs, never password hashes or session tokens.
+- Owner/administrator can lock/unlock accounts with a required reason. Locking revokes active sessions; self-lock and owner-lock are blocked.
+- Resource grants cover Food, Wood, Stone, Gold and Crystals. Wallet, resource ledger and audit update atomically; every grant requires reason/idempotency key and is bounded.
+- Migration 0024 adds 10 seeded items, custom item definitions, character inventory and transaction ledger. Owner/administrator can create custom items and grant them with stack caps, audit and idempotency. Item use/effects are not wired into gameplay.
+- Troop grants use a dedicated ledger and do not alter March/garrison allocations. Owner/administrator can grant existing troop types.
+- Castle level editing updates character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
+- Immortal/Dragon catalogs and character rosters are available to owner/administrator. Admins can grant units and edit level (1–100), stars (1–6) and XP; changes are transactional and audited.
+- In-game world chat supports `/help`, `/announce <message>` (owner/admin/event_manager), `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` (owner/admin/moderator). Mutes are realm-scoped, expire automatically, block sending and are audited. Owner/admin accounts cannot be muted by chat commands. Alliance/private chat remain pending.
+- Logical realm administration supports creating realms and changing planned/open/maintenance/closed status. It prevents closing populated realms, taking the last open realm offline, reopening closed realms, and races with new character creation. This is not cloud server provisioning; capacity, merge and migration are not implemented.
+- Event managers, owners and administrators can create draft events, set schedules and transition draft → scheduled → active → ended/cancelled. Changes are audited; no automatic event worker, player participation or reward distribution is connected.
+- Operational analytics shows total/active accounts, active characters, open realms, recent chat messages and admin actions. It does not report online presence, revenue or retention.
+- Still missing from the full operations dashboard: troop allocation editing, reward bundles, true maintenance suspension for existing sessions, realm capacity/cloud provisioning and merge/migration, event workers/rewards/participation, online/revenue/retention analytics, item consumption/effects, advanced moderation and payment workflows.
+- Latest backend CI: run 47669370005, commit aa669021bbc48e13a347f051a193747dc2ee7fea, success — migrations 0001–0029, PostgreSQL schema smoke checks, .NET Release build and all 61 tests passed. CI does not compile Unity or validate the browser UI.
 
 ## Not implemented / planned
 
