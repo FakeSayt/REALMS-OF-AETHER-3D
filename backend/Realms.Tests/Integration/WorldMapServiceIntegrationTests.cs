@@ -159,13 +159,13 @@ public sealed class WorldMapServiceIntegrationTests
 
         var chat = new ChatService(dataSource);
         await chat.SendAsync(moderatorId, moderatorCharacterId,
-            $"/mute {targetNickname} 15 Integration test moderation");
+            $"/mute {targetId} 15 Integration test moderation");
         var muted = await Assert.ThrowsAsync<ChatRequestException>(() =>
             chat.SendAsync(targetId, targetCharacterId, "This message should be blocked."));
         Assert.Equal("chat_muted", muted.Code);
 
         await chat.SendAsync(moderatorId, moderatorCharacterId,
-            $"/unmute {targetNickname} Integration test unmute");
+            $"/unmute {targetId}");
         var accepted = await chat.SendAsync(targetId, targetCharacterId, "This message should now pass.");
         Assert.NotNull(accepted);
         Assert.Equal("player", accepted!.MessageType);
