@@ -48,17 +48,6 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var identity = await GetOwnedIdentityAsync(connection, accountId, characterId, ct);
         var isAdmin = await IsAdminAsync(connection, accountId, ct);
-        await using (var muteCheck = new NpgsqlCommand("""
-            SELECT muted_until FROM realm_chat_mutes
-             WHERE realm_id = @realm AND account_id = @account AND muted_until > now();
-            """, connection))
-        {
-            muteCheck.Parameters.AddWithValue("realm", identity.RealmId);
-            muteCheck.Parameters.AddWithValue("account", accountId);
-            var mutedUntil = await muteCheck.ExecuteScalarAsync(ct);
-            if (mutedUntil is DateTimeOffset expiry)
-                throw new ChatRequestException("chat_muted", $"You are muted until {expiry:O}.");
-        }
         var muteUntil = await GetMuteExpiryAsync(connection, identity.RealmId, accountId, ct);
         if (muteUntil is not null && !normalized.Equals("/help", StringComparison.OrdinalIgnoreCase))
             throw new ChatRequestException("chat_muted", $"You are muted in this realm until {muteUntil.Value:O}.");
@@ -170,6 +159,54 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
 
         return await InsertAsync(connection, identity.RealmId, "world", accountId, characterId,
             identity.Nickname, normalized, isAdmin ? "admin" : "player", ct);
+    }
+
+
+    private static async Task<DateTimeOffset?> GetMuteExpiryAsync(
+        NpgsqlConnection connection, Guid realmId, Guid accountId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT muted_until FROM realm_chat_mutes
+             WHERE realm_id = @realm AND account_id = @account AND muted_until > now();
+            """, connection);
+        command.Parameters.AddWithValue("realm", realmId);
+        command.Parameters.AddWithValue("account", accountId);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? reader.GetFieldValue<DateTimeOffset>(0) : null;
+    }
+
+    private static async Task<bool> CanModerateAsync(
+        NpgsqlConnection connection, Guid accountId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM account_admin_roles
+             WHERE account_id = @account AND role IN ('owner','administrator','moderator'));
+            """, connection);
+        command.Parameters.AddWithValue("account", accountId);
+        return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
+    }
+
+    private static async Task<bool> IsPrivilegedTargetAsync(
+        NpgsqlConnection connection, Guid accountId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM account_admin_roles
+             WHERE account_id = @account AND role IN ('owner','administrator'));
+            """, connection);
+        command.Parameters.AddWithValue("account", accountId);
+        return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
+    }
+
+    private static async Task<bool> IsCharacterInRealmAsync(
+        NpgsqlConnection connection, Guid realmId, Guid accountId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM player_characters
+             WHERE realm_id = @realm AND account_id = @account AND deleted_at IS NULL);
+            """, connection);
+        command.Parameters.AddWithValue("realm", realmId);
+        command.Parameters.AddWithValue("account", accountId);
+        return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
     }
 
     private static async Task<(Guid RealmId, string Nickname)> GetOwnedIdentityAsync(
