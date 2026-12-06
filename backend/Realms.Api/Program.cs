@@ -428,7 +428,7 @@ worldRoutes.MapPost("/marches/{marchId:guid}/return", async (
     catch (WorldMapRequestException exception)
     {
         var status = exception.Code == "journey_not_found" ? StatusCodes.Status404NotFound
-            : exception.Code is "not_at_target" or "journey_state_changed"
+            : exception.Code is "not_at_target" or "journey_state_changed" or "march_state_changed"
                 ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
         return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
     }
