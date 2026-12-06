@@ -79,7 +79,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Hex world layout, world map camera/renderer, authenticated world-map API client, March timestamp animator/binding and world map scene generator.
 - New AccountApiClient supports email/password registration/login, realm list, character list/create/select and logout.
 - GameSession stores access token and selected character in memory only; no PlayerPrefs or serialized token persistence.
-- WorldMapApiClient can now configure itself from the authenticated GameSession.
+- WorldMapApiClient can configure itself from the authenticated GameSession.
+- WorldMapPrototypeSceneBuilder now wires the account API, world API, development login/character HUD, server map renderer and March journey binding into the generated scene.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified.
 
 ## Recent hardening completed (source committed; CI verified)
