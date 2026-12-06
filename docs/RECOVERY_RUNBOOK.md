@@ -122,6 +122,14 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Item effects/consumption are not wired into gameplay. Not yet implemented: player progression edits, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
 - Latest backend CI run: 47666709939, commit 7f2adf62e5180f6573651514623747b347f3c852, success: migrations 0001–0024, schema smoke checks, .NET Release build and all 50 tests. This does not compile Unity or verify the web UI in a real browser.
 
+
+### Admin inventory and progression tools
+- Migrations 0024 and 0025 add item definitions/inventory/ledger and troop grant ledger.
+- AdminService supports owner/admin resource grants, item catalog/custom item definitions/item grants, troop catalog/grants and Castle level override. Admin grants require a reason and idempotency key; each is transactional and audited.
+- Troop grants affect reserve inventory only; no March or garrison allocation is changed.
+- Item consumption and actual gameplay effects are not implemented.
+- The admin console source and API-hosted copy must be kept synchronized.
+
 ### Unity
 - Project: unity-client/
 - ProjectVersion.txt: Unity 6000.0.0f1
