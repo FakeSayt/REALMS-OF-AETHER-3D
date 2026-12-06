@@ -5,6 +5,8 @@ on:
     paths:
       - "backend/**"
       - "database/**"
+      - "admin-web/**"
+      - "scripts/Validate-AdminUi.mjs"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
@@ -32,6 +34,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate admin UI scripts and hosted copy
+        run: node scripts/Validate-AdminUi.mjs
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
