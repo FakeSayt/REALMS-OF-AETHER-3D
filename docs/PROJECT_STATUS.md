@@ -100,6 +100,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
 ## Administration and social systems — first foundation committed; partial prototype
+- Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
+
 
 - Migration 0023 adds account admin roles (owner, administrator, moderator, support, event_manager), append-only admin audit records, and realm chat message storage. Existing migrations 0001–0022 remain immutable.
 - Backend RBAC service reads roles from PostgreSQL. The admin API currently exposes authenticated `GET /api/v1/admin/me` and owner/administrator-only `GET /api/v1/admin/audit`.
