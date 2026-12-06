@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Realms.Core\Realms.Core.csproj" />
+    <ProjectReference Include="..\Realms.Infrastructure\Realms.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
