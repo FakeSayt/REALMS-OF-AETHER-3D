@@ -2,6 +2,8 @@ using RealmsOfAether.Client;
 using RealmsOfAether.Client.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.Build.Reporting;
+using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -109,6 +111,33 @@ namespace RealmsOfAether.Editor
                 new EditorBuildSettingsScene(ScenePath, true)
             };
             Debug.Log("World map prototype generated at " + ScenePath);
+        }
+
+        [MenuItem("REALMS OF AETHER/Build Windows Playtest")]
+        public static void BuildWindowsPlaytest()
+        {
+            GenerateScene();
+
+            const string outputDirectory = "Builds/Windows";
+            const string outputPath = outputDirectory + "/REALMS_OF_AETHER_3D.exe";
+            Directory.CreateDirectory(outputDirectory);
+
+            var scenes = new[] { ScenePath };
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            var report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException("Windows playtest build failed: "
+                    + report.summary.result + ". See the Unity Editor log for details.");
+
+            Debug.Log("Windows playtest build completed: " + Path.GetFullPath(outputPath)
+                + " (" + report.summary.totalSize + " bytes).");
         }
 
         private static Material TerrainFor(int q, int r, Material plains,
