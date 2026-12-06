@@ -58,8 +58,8 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
 
             if (normalized.StartsWith("/announce ", StringComparison.OrdinalIgnoreCase))
             {
-                if (!isAdmin)
-                    throw new ChatRequestException("permission_denied", "You do not have permission to announce.");
+                if (!await CanAnnounceAsync(connection, accountId, ct))
+                    throw new ChatRequestException("permission_denied", "Only owner, administrator, or event manager can announce.");
                 var announcement = normalized[10..].Trim();
                 if (announcement.Length is < 1 or > 400)
                     throw new ChatRequestException("invalid_announcement", "Announcement must contain 1-400 characters.");
@@ -104,6 +104,18 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand("""
             SELECT EXISTS (SELECT 1 FROM account_admin_roles
               WHERE account_id = @account AND role IN ('owner','administrator','moderator','support','event_manager'));
+            """, connection);
+        command.Parameters.AddWithValue("account", accountId);
+        return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
+    }
+
+
+    private static async Task<bool> CanAnnounceAsync(
+        NpgsqlConnection connection, Guid accountId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM account_admin_roles
+              WHERE account_id = @account AND role IN ('owner','administrator','event_manager'));
             """, connection);
         command.Parameters.AddWithValue("account", accountId);
         return (bool)(await command.ExecuteScalarAsync(ct) ?? false);
