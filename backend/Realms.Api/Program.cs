@@ -453,7 +453,7 @@ battleRoutes.MapPost("/resolve", async (
     {
         var status = exception.Code.EndsWith("_not_found", StringComparison.Ordinal)
             ? StatusCodes.Status404NotFound
-            : exception.Code is "different_realm" or "incomplete_formation" or "invalid_formation"
+            : exception.Code is "different_realm" or "incomplete_formation" or "invalid_formation" or "marches_not_co_located"
                 ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
         return Results.Json(new { error = exception.Code, message = exception.Message }, statusCode: status);
     }
