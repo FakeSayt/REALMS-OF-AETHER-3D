@@ -63,7 +63,8 @@ public sealed class BattleCasualtyService(NpgsqlDataSource dataSource)
     {
         var results = JsonSerializer.Deserialize<List<BattleUnitResult>>(resultsJson, JsonOptions)
             ?? throw new InvalidOperationException("Battle unit results are invalid.");
-        var casualties = BattleCasualtyCalculator.Calculate(results);
+        var troopResults = results.Where(x => x.UnitId.StartsWith("troop:", StringComparison.Ordinal)).ToList();
+        var casualties = BattleCasualtyCalculator.Calculate(troopResults);
 
         await using (var marker = new NpgsqlCommand("""
             INSERT INTO battle_casualty_applications (report_id, character_id, side)
@@ -108,28 +109,31 @@ public sealed class BattleCasualtyService(NpgsqlDataSource dataSource)
                        AND troop_id = @troop_id
                        AND assignment_type = 'march'
                        AND assignment_id = @march_id
-                       AND quantity >= @losses;
+                       AND quantity > @losses;
                     """, connection, transaction);
                 allocation.Parameters.AddWithValue("losses", casualty.TotalLosses);
                 allocation.Parameters.AddWithValue("character_id", characterId);
                 allocation.Parameters.AddWithValue("troop_id", casualty.TroopId);
                 allocation.Parameters.AddWithValue("march_id", assignedMarchId);
-                if (await allocation.ExecuteNonQueryAsync(cancellationToken) != 1)
-                    throw new InvalidOperationException(
-                        $"March allocation changed before casualty application ({casualty.TroopId}).");
-
-                await using var cleanup = new NpgsqlCommand("""
-                    DELETE FROM troop_allocations
-                     WHERE character_id = @character_id
-                       AND troop_id = @troop_id
-                       AND assignment_type = 'march'
-                       AND assignment_id = @march_id
-                       AND quantity = 0;
-                    """, connection, transaction);
-                cleanup.Parameters.AddWithValue("character_id", characterId);
-                cleanup.Parameters.AddWithValue("troop_id", casualty.TroopId);
-                cleanup.Parameters.AddWithValue("march_id", assignedMarchId);
-                await cleanup.ExecuteNonQueryAsync(cancellationToken);
+                var updated = await allocation.ExecuteNonQueryAsync(cancellationToken);
+                if (updated == 0)
+                {
+                    await using var remove = new NpgsqlCommand("""
+                        DELETE FROM troop_allocations
+                         WHERE character_id = @character_id
+                           AND troop_id = @troop_id
+                           AND assignment_type = 'march'
+                           AND assignment_id = @march_id
+                           AND quantity = @losses;
+                        """, connection, transaction);
+                    remove.Parameters.AddWithValue("character_id", characterId);
+                    remove.Parameters.AddWithValue("troop_id", casualty.TroopId);
+                    remove.Parameters.AddWithValue("march_id", assignedMarchId);
+                    remove.Parameters.AddWithValue("losses", casualty.TotalLosses);
+                    if (await remove.ExecuteNonQueryAsync(cancellationToken) != 1)
+                        throw new InvalidOperationException(
+                            $"March allocation changed before casualty application ({casualty.TroopId}).");
+                }
             }
         }
     }
