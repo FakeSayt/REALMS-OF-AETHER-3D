@@ -194,6 +194,17 @@ Player portal: account/character selection, catalogue, orders, transaction refer
 Use server-owned prices, minor-unit money values, currency code, order idempotency, transaction uniqueness and inventory ledger delivery.
 Manual PayPal workflow until a formal provider integration is explicitly approved. Client must never grant items or approve payments.
 
+### Admin and chat implementation checkpoint (2026-12-06)
+
+First implementation foundation exists in migration 0023 and backend source:
+- RBAC role assignments and append-only admin audit log.
+- Explicit environment-configured owner bootstrap; no hardcoded default credentials.
+- Same-origin admin web prototype at `/admin/` with login, role display and audit viewing.
+- Realm world chat persistence/API, authenticated character ownership, request rate limiting, and `/help` plus audited `/announce` commands.
+- Unity development HUD chat integration source.
+
+This is not the complete administration feature set. All player/account/economy/server/event/analytics/moderation/support/payment workflows listed above remain staged work and must be implemented as individually permission-checked, audited backend operations before they appear as active controls in the panel. Do not expose fake or client-only admin controls.
+
 ### 3.9 Admin website and operations
 Separate web app with RBAC, owner controls, player/account/character search, controlled grants/adjustments with reason codes, custom items/bundles, server/realm operations, events/seasons/news/promotions, analytics, maintenance, player support, audit and safe reversals.
 Keep test and production realms isolated.
