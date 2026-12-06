@@ -8,5 +8,8 @@ Current migrations:
 
 1. 0001_identity_and_characters.sql — accounts, realms, external identities, character slots, resources, and resource ledger.
 2. 0002_castle_and_construction.sql — 20 fixed building slots, character building levels, three construction queues, upgrade history, and Warehouse-based offline production caps.
+3. 0003_troops_and_training.sql — troop definitions, per-character troop inventories, training queue, training history, and March/garrison allocation records.
 
 These migrations have been committed but have not yet been executed against a PostgreSQL instance. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+
+Important: the first troop seed contains T1–T3 for the four troop classes. T4–T10 remain data to be balanced and seeded. Troop allocation limits must be enforced inside a database transaction by the application; the schema stores the assignment ledger but does not itself enforce the aggregate allocation sum.
