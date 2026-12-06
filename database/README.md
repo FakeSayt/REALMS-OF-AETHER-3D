@@ -25,8 +25,9 @@ Current migrations:
 17. 0017_march_gathering.sql — one-time gather claims for resource-node journeys.
 18. 0018_character_starter_immortals.sql — adds five common starter Immortals, assigns them to March I for new characters, and backfills existing characters with no Immortal collection.
 19. 0019_troop_tiers_4_to_10.sql — adds T4-T10 for all four troop classes, Barracks level gates, initial scaling for combat stats/costs/training time, and inventory rows for existing characters.
+20. 0020_immortal_skill_progression.sql — adds six role-based skill paths (two skills per role), per-Immortal skill levels, automatic initialization for new Immortals, and safe backfill for existing collections.
 
-Migrations 0001–0019 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0020 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - Troop progression now contains T1–T10 for infantry, cavalry, archers, and magic. T4–T10 stat, cost, and training curves are initial balance values and should be tuned using combat and economy telemetry.
