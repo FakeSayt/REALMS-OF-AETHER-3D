@@ -6,7 +6,7 @@ public sealed class MarchTravelCalculatorTests
 {
     [Theory]
     [InlineData(0, 0, 0, 0, 0)]
-    [InlineData(0, 0, 3, 2, 3)]
+    [InlineData(0, 0, 3, 2, 5)]
     [InlineData(0, 0, -4, 1, 4)]
     [InlineData(2, -3, -1, 2, 5)]
     public void Hex_distance_uses_axial_coordinates(int q1, int r1, int q2, int r2, int expected)
