@@ -47,7 +47,6 @@ public sealed class MarchBattleService(
             throw new MarchBattleRequestException("marches_not_co_located", "Both Marches must be at the same world-map hex before combat.");
 
         var result = BattleSimulator.Simulate(attacker.Squad, defender.Squad);
-        await transaction.CommitAsync(cancellationToken);
 
         try
         {
@@ -55,6 +54,7 @@ public sealed class MarchBattleService(
                 defenderCharacterId, defenderMarchId, "march", defenderMarchId.ToString(),
                 idempotencyKey, attacker.Squad, defender.Squad, result, cancellationToken);
             await casualties.ApplyAsync(reportId, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return reportId;
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -107,6 +107,19 @@ public sealed class MarchBattleService(
             throw new MarchBattleRequestException("invalid_monster_target",
                 "This March was not dispatched to this monster for an attack or hunt.");
 
+        // Recheck idempotency immediately after acquiring the March row lock.
+        // A concurrent retry may have completed while this request was waiting.
+        existing = await FindMonsterReportAsync(connection, transaction,
+            characterId, marchId, monsterObjectId, key, cancellationToken);
+        if (existing is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
+            if (existing.Value.Winner == "attacker")
+                await GrantMonsterRewardsAsync(characterId, monsterObjectId, existing.Value.ReportId, cancellationToken);
+            return existing.Value.ReportId;
+        }
+
         await using (var priorJourneyBattle = new NpgsqlCommand("""
             SELECT EXISTS (
                 SELECT 1 FROM battle_reports
@@ -125,18 +138,7 @@ public sealed class MarchBattleService(
                     "This March has already fought this monster during the current journey.");
         }
 
-        // Recheck after locking the March. A concurrent retry may have completed
-        // while this request was waiting for the same March row lock.
-        existing = await FindMonsterReportAsync(connection, transaction,
-            characterId, marchId, monsterObjectId, key, cancellationToken);
-        if (existing is not null)
-        {
-            await transaction.CommitAsync(cancellationToken);
-            await casualties.ApplyAsync(existing.Value.ReportId, cancellationToken);
-            if (existing.Value.Winner == "attacker")
-                await GrantMonsterRewardsAsync(characterId, monsterObjectId, existing.Value.ReportId, cancellationToken);
-            return existing.Value.ReportId;
-        }
+
 
         string monsterName;
         int monsterLevel;
@@ -146,7 +148,7 @@ public sealed class MarchBattleService(
              WHERE id = @monster_id AND realm_id = @realm_id
                AND object_type = 'monster' AND state = 'active'
                AND q = @q AND r = @r
-             FOR UPDATE;
+             FOR NO KEY UPDATE;
             """, connection, transaction))
         {
             monster.Parameters.AddWithValue("monster_id", monsterObjectId);
@@ -164,17 +166,16 @@ public sealed class MarchBattleService(
         var defender = CreateMonsterSquad(monsterObjectId, monsterName, monsterLevel);
         var result = BattleSimulator.Simulate(attacker.Squad, defender);
 
-        // Release March/monster row locks before the report insert. The report has
-        // foreign keys to the March, so inserting it while holding FOR UPDATE locks
-        // from another connection would block on its own uncommitted transaction.
-        await transaction.CommitAsync(cancellationToken);
-
+        // Keep the March and monster row locks until the immutable report and
+        // casualty application are committed. LoadMarch/monster use NO KEY UPDATE,
+        // which remains compatible with the report foreign-key KEY SHARE checks.
         var reportId = await reports.SaveAsync("pve", characterId, marchId,
             null, null, "monster", monsterObjectId.ToString(), key,
             attacker.Squad, defender, result, cancellationToken);
         await VerifyMonsterReportAsync(reportId, characterId, marchId,
             monsterObjectId, cancellationToken);
         await casualties.ApplyAsync(reportId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         if (result.Winner == BattleSide.Attacker)
             await GrantMonsterRewardsAsync(characterId, monsterObjectId, reportId, cancellationToken);
@@ -365,7 +366,7 @@ public sealed class MarchBattleService(
                AND (@account_id IS NULL OR pc.account_id = @account_id)
              ORDER BY j.created_at DESC
              LIMIT 1
-             FOR UPDATE OF cm;
+             FOR NO KEY UPDATE OF cm;
             """, connection, transaction);
         headerCommand.Parameters.AddWithValue("march_id", marchId);
         headerCommand.Parameters.AddWithValue("character_id", characterId);
