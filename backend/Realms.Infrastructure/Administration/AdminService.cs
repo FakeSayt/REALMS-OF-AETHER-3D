@@ -827,6 +827,26 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             if (await owner.ExecuteScalarAsync(ct) is null) throw new KeyNotFoundException("Active character not found.");
         }
 
+        // Recheck after the character lock so concurrent retries with the same key are idempotent.
+        await using (var retry = new NpgsqlCommand("""
+            SELECT character_id, troop_id, assignment_type, assignment_id, quantity, reason
+              FROM admin_troop_allocation_changes WHERE idempotency_key = @key;
+            """, connection, transaction))
+        {
+            retry.Parameters.AddWithValue("key", ledgerKey);
+            await using var reader = await retry.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var same = reader.GetGuid(0) == characterId && reader.GetString(1) == troop
+                    && reader.GetString(2) == type && reader.GetGuid(3) == assignmentId
+                    && reader.GetInt64(4) == quantity && reader.GetString(5) == cleanReason;
+                await reader.CloseAsync();
+                if (!same) throw new InvalidOperationException("This idempotency key was already used for a different allocation change.");
+                await transaction.CommitAsync(ct);
+                return new AdminTroopAllocationChangeResult(characterId, troop, type, assignmentId, quantity, true);
+            }
+        }
+
         await using (var target = new NpgsqlCommand(type == "march" ? """
             SELECT EXISTS (SELECT 1 FROM character_marches
              WHERE id = @assignment_id AND character_id = @character_id
@@ -957,6 +977,23 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        foreach (var entry in normalized)
+        {
+            if (entry.ItemId is not null)
+            {
+                await using var exists = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM item_definitions WHERE id = @id AND is_active = TRUE);", connection, transaction);
+                exists.Parameters.AddWithValue("id", entry.ItemId);
+                if (!(bool)(await exists.ExecuteScalarAsync(ct) ?? false))
+                    throw new ArgumentException($"Active item definition {entry.ItemId} was not found.");
+            }
+            if (entry.TroopId is not null)
+            {
+                await using var exists = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM troop_definitions WHERE id = @id);", connection, transaction);
+                exists.Parameters.AddWithValue("id", entry.TroopId);
+                if (!(bool)(await exists.ExecuteScalarAsync(ct) ?? false))
+                    throw new ArgumentException($"Troop definition {entry.TroopId} was not found.");
+            }
+        }
         var bundleId = Guid.NewGuid();
         await using (var insert = new NpgsqlCommand("""
             INSERT INTO admin_reward_bundles(id, slug, display_name, description, created_by)
@@ -1113,8 +1150,7 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
 
         foreach (var group in entries.GroupBy(x => (x.RewardType, Target: x.ResourceType ?? x.ItemId ?? x.TroopId!)))
         {
-            var amount = group.Sum(x => x.Amount);
-            if (amount > long.MaxValue) throw new InvalidOperationException("Reward total exceeds supported quantity.");
+            var amount = group.Aggregate(0L, (sum, entry) => checked(sum + entry.Amount));
             var target = group.Key.Target;
             if (group.Key.RewardType == "resource")
             {
