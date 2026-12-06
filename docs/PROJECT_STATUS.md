@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0018 committed.
-- CI: run 47645225324, commit 2f95b0b2, success. It applied migrations 0001–0018 to disposable PostgreSQL 17, ran the character initialization smoke test, restored .NET dependencies, built Release and ran automated tests.
+- CI: run 47649965422, commit 4bf51b3b, success. It applied migrations 0001–0018 to disposable PostgreSQL 17, ran the character initialization smoke test, restored dependencies, built Release and passed 40 automated tests including three live PostgreSQL world-map integration tests.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -86,6 +86,9 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Recent hardening completed (source committed; CI verified)
 
+- Added `WorldMapServiceIntegrationTests` against the disposable PostgreSQL CI database. Tests execute real March dispatch, same-command retry, arrival, gather, duplicate gather, return and completion; assert resource wallet/ledger/claim update exactly once; reject another account and reject reuse of an idempotency key for another target.
+- CI workflow now passes `REALMS_TEST_DATABASE` to the test process and the test project references Infrastructure. Latest run 47649965422 passed all 40 tests (including 3 PostgreSQL integration tests).
+
 - Migration 0018 adds five common starter Immortals and assigns them to March I for new characters; existing characters with no Immortals are backfilled. The database smoke test now asserts five Immortals and five March I slots.
 
 - March battle resolution now retains March row locks through report persistence and casualty application using PostgreSQL NO KEY UPDATE semantics.
@@ -93,7 +96,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Battle report idempotency now rejects reuse of a key for a different battle target/participants instead of silently returning an unrelated report.
 - March dispatch idempotency validates the original character, March, target and mission.
 - Troop allocations to Marches are now editable only while the March is idle, preventing troop composition changes during travel/combat.
-- CI run 47644714025, commit d14cdda1, passed the migration smoke test, Release build and automated tests.
+- CI run 47649965422, commit 4bf51b3b, passed migration smoke test, Release build and 40 tests. New PostgreSQL integration coverage verifies March dispatch idempotency, arrival processing, resource gathering exactly once, return to idle, wrong-account rejection and idempotency-key mismatch rejection.
 
 ## Database migrations
 
@@ -115,7 +118,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Next tasks — strict priority
 
-1. **Priority 0: correctness and integration.** Review current service SQL against migrations 0001–0018. Add PostgreSQL integration tests for account/character, March dispatch/arrival, gathering/retries, PvE battle/casualties/rewards/retries, concurrency and ownership/deleted-character checks.
+1. **Priority 0: correctness and integration.** Initial PostgreSQL integration tests now cover March dispatch/arrival/gather/retry/return and ownership. Continue with PvE battle/casualty/reward retries, concurrent duplicate claims, battle atomicity/failure injection, account/character ownership and deleted-character checks.
 2. **Priority 1: Unity vertical slice.** Open project in Unity 6, resolve import/compile issues, generate scenes, connect login/account/character/castle/world APIs, display March movement, gather, return and one PvE battle; run a Windows development build.
 3. **Priority 2: background workers.** Reliable due-arrival/return, construction/research/training/healing completion, offline settlement, respawn and notifications.
 4. **Priority 3: military.** T4–T10, Immortals, dragons, skills, equipment, battle replay, garrison and reinforcements.
