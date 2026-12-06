@@ -8,8 +8,8 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0022 committed.
-- CI: run 47659405887, commit 31660176a0c2b573d12bf40317989ea992d5a20c, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded, and all 48 tests passed. This includes the corrected execute-damage assertion and authenticated March overview integration/ownership test. Unity scripts are not compiled by this backend workflow.
+- Database migrations: 0001–0024 committed.
+- Latest backend CI: run 47666709939, commit 7f2adf62e5180f6573651514623747b347f3c852, completed successfully: migrations 0001–0024 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 50 tests passed. New integration coverage includes resource and custom-item grants, audit records, inventory/ledger changes and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -99,7 +99,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Added `docker-compose.playtest.yml`, `scripts/Start-Local-Playtest.ps1`, and `scripts/Build-Windows-Playtest.ps1` to automate a local disposable PostgreSQL 17 database, API startup, and Windows x86_64 build. These scripts have been committed but not executed in this environment.
 - Unity Editor import, generated scenes, end-to-end API connection and Windows build are NOT verified. Follow [PLAYTEST_GUIDE.md](PLAYTEST_GUIDE.md) for the local setup sequence.
 
-## Administration and social systems — first foundation committed; partial prototype
+## Administration and social systems — partial development console
 - Latest admin/chat CI: run 47662223376, commit 540495fba00db67529ea171c761259d70318a1e6, completed successfully. PostgreSQL migrations, Release build and test steps all passed after adding the audited owner-bootstrap grant. Unity remains uncompiled/unverified.
 
 - Admin/chat backend CI: run 47662115376, commit e1682bc905e4e04d26c24f60d01ad817625f04d9, completed successfully. It applied migrations through 0023 and passed .NET Release build and test steps. This verifies backend/admin/chat API source at that commit, not Unity compilation or production deployment.
@@ -111,7 +111,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - A same-origin development admin page is hosted at `/admin/` and can log in, show assigned roles, and read the audit log. It is an initial shell, not yet the complete owner control panel.
 - In-game world chat endpoints: `GET/POST /api/v1/characters/{characterId}/chat`; character ownership is verified server-side and requests are rate-limited. Implemented commands: `/help` and `/announce <message>`. Announcements are restricted to owner, administrator, or event_manager and are audited. Chat supports the world channel; alliance chat deliberately returns unavailable until alliance membership exists.
 - Unity development HUD now has a world-chat view, send box, refresh action and command hint, backed by `InGameChatApiClient`. This client code has not been compiled or run in Unity Editor.
-- NOT YET IMPLEMENTED: admin account/player search, character editing, resource/item grants, custom bundles, role management UI, moderation tools, server lifecycle, events/seasons, maintenance mode, analytics, support tooling, payment approval, safe reversals, private/whisper chat, alliance chat, message history pagination and real-time push transport.
+- NOT YET IMPLEMENTED: character progression editing, custom reward bundles, role management UI, chat mute/unmute and other moderation tools, server lifecycle, events/seasons, maintenance mode, analytics, support tooling, payment approval, safe reversals, private/whisper chat, alliance chat, message history pagination and real-time push transport.
 - The admin bootstrap account is not created in any live environment. It will be created on startup only after migration 0023 is applied and the two bootstrap environment variables are configured.
 
 ## Recent hardening completed (source committed; backend CI verified at commit 31660176)
@@ -139,7 +139,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Database migrations
 
-0001–0023 are listed in [database/README.md](../database/README.md). Migration 0023 adds admin RBAC, append-only audit log and realm chat tables. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+0001–0024 are listed in [database/README.md](../database/README.md). Migration 0023 adds admin RBAC, append-only audit log and realm chat tables; migration 0024 adds item definitions, inventory and item transaction ledger. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
 
 ## Admin console and in-game chat — current implementation (2026-12-06)
@@ -151,8 +151,11 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Player search is implemented for account email and active character nickname; it is restricted to owner/administrator/support and returns no password hashes or session tokens.
 - Account lock/unlock is implemented for owner/administrator, requires a reason, records an audit event, revokes active sessions when locking, prevents self-lock and refuses to lock owner accounts.
 - In-game world chat and the initial `/help` and permission-checked `/announce` commands are implemented. Alliance chat and additional moderation commands remain pending.
-- The admin panel is still a development console, not a complete operations dashboard. Resource/item grants, player progression editing, server/realm lifecycle, events, analytics, payments and full moderation workflows are not implemented.
-- GitHub Actions run 47665978637 (commit 6fa7f3664e380ad02f218184928846b89013a28b) completed successfully: PostgreSQL migrations, schema verification, .NET Release build and test suite all passed. Earlier player-search runs 47665914832, 47665918309 and 47665929960 also passed. CI does not compile Unity or validate the browser UI.
+- Resource grants support Food, Wood, Stone, Gold and Crystals. Grants require owner/administrator, reason and idempotency key; wallet update, resource ledger and audit entry commit atomically. Per-command grant cap: 1,000,000,000.
+- Migration 0024 adds a seeded 10-item catalog, per-character item inventory and item transaction ledger. Admins can create custom item definitions and grant existing items, with active-definition checks, per-item stack caps, idempotency and audit records. Item consumption/effects are not yet wired into gameplay.
+- Player search includes character IDs so admins can target a character for resource/item grants. Search roles remain owner/administrator/support; grant and catalog changes are owner/administrator only.
+- The admin panel is still a development console, not a complete operations dashboard. Character progression editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
+- GitHub Actions run 47666709939 (commit 7f2adf62e5180f6573651514623747b347f3c852) completed successfully: migrations 0001–0024, schema smoke checks, .NET Release build and all 50 tests passed. CI does not compile Unity or validate the browser UI.
 
 ## Not implemented / planned
 
