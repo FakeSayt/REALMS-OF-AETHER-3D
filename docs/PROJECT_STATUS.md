@@ -139,7 +139,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Database migrations
 
-0001–0022 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+0001–0023 are listed in [database/README.md](../database/README.md). Migration 0023 adds admin RBAC, append-only audit log and realm chat tables. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
 
 ## Admin console and in-game chat — current implementation (2026-12-06)
@@ -152,7 +152,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Account lock/unlock is implemented for owner/administrator, requires a reason, records an audit event, revokes active sessions when locking, prevents self-lock and refuses to lock owner accounts.
 - In-game world chat and the initial `/help` and permission-checked `/announce` commands are implemented. Alliance chat and additional moderation commands remain pending.
 - The admin panel is still a development console, not a complete operations dashboard. Resource/item grants, player progression editing, server/realm lifecycle, events, analytics, payments and full moderation workflows are not implemented.
-- CI runs 47665978637 and related commits were triggered for the new search and moderation code; verify their final result before treating the changes as validated. CI does not compile Unity or validate the browser UI.
+- GitHub Actions run 47665978637 (commit 6fa7f3664e380ad02f218184928846b89013a28b) completed successfully: PostgreSQL migrations, schema verification, .NET Release build and test suite all passed. Earlier player-search runs 47665914832, 47665918309 and 47665929960 also passed. CI does not compile Unity or validate the browser UI.
 
 ## Not implemented / planned
 
