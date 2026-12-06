@@ -47,6 +47,21 @@ public sealed class TroopAllocationService(NpgsqlDataSource dataSource)
                 throw new TroopAllocationRequestException("character_not_found", "Nie znaleziono postaci.");
         }
 
+        await using (var target = new NpgsqlCommand(normalizedType == "march" ? """
+            SELECT EXISTS (SELECT 1 FROM character_marches
+             WHERE id = @assignment_id AND character_id = @character_id AND is_unlocked = TRUE);
+            """ : """
+            SELECT EXISTS (SELECT 1 FROM character_garrisons
+             WHERE id = @assignment_id AND character_id = @character_id);
+            """, connection, transaction))
+        {
+            target.Parameters.AddWithValue("assignment_id", assignmentId);
+            target.Parameters.AddWithValue("character_id", characterId);
+            if (!(bool)(await target.ExecuteScalarAsync(cancellationToken) ?? false))
+                throw new TroopAllocationRequestException("invalid_assignment",
+                    "Marsz nie istnieje, nie jest odblokowany albo nie należy do tej postaci.");
+        }
+
         long healthyQuantity;
         await using (var inventory = new NpgsqlCommand("""
             SELECT quantity FROM character_troops
