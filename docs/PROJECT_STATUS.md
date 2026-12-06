@@ -8,8 +8,8 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0024 committed.
-- Latest backend CI: run 47666709939, commit 7f2adf62e5180f6573651514623747b347f3c852, completed successfully: migrations 0001–0024 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 50 tests passed. New integration coverage includes resource and custom-item grants, audit records, inventory/ledger changes and idempotent retries. Unity scripts are not compiled by this backend workflow.
+- Database migrations: 0001–0026 committed.
+- Latest backend CI: run 47667759859, commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5, completed successfully: migrations 0001–0026 applied to disposable PostgreSQL 17, schema smoke checks passed, Release build succeeded and all 55 tests passed. Integration coverage includes resource/item/troop grants, Castle-level editing, chat mute/unmute, audit records and idempotent retries. Unity scripts are not compiled by this backend workflow.
 - Unity: account/castle/world-map/March gameplay flow is wired in source. Added a Windows x86_64 build entry point that generates the scene and invokes BuildPipeline, plus PowerShell scripts for local PostgreSQL/API startup and Windows player build. Unity Editor import, compile, runtime and Windows build remain unverified; no executable exists yet.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -139,7 +139,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Database migrations
 
-0001–0024 are listed in [database/README.md](../database/README.md). Migration 0023 adds admin RBAC, append-only audit log and realm chat tables; migration 0024 adds item definitions, inventory and item transaction ledger. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+0001–0026 are listed in [database/README.md](../database/README.md). Migration 0023 adds admin RBAC, audit log and realm chat; 0024 item catalog/inventory; 0025 troop inventory ledger; 0026 timed realm chat mutes. GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
 
 ## Admin console and in-game chat — current implementation (2026-12-06)
@@ -150,12 +150,14 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Admin identity and audit log endpoints are implemented.
 - Player search is implemented for account email and active character nickname; it is restricted to owner/administrator/support and returns no password hashes or session tokens.
 - Account lock/unlock is implemented for owner/administrator, requires a reason, records an audit event, revokes active sessions when locking, prevents self-lock and refuses to lock owner accounts.
-- In-game world chat and the initial `/help` and permission-checked `/announce` commands are implemented. Alliance chat and additional moderation commands remain pending.
+- In-game world chat includes `/help`, permission-checked `/announce`, and role-gated `/mute`/`/unmute` commands. Alliance chat and private messages remain pending.
 - Resource grants support Food, Wood, Stone, Gold and Crystals. Grants require owner/administrator, reason and idempotency key; wallet update, resource ledger and audit entry commit atomically. Per-command grant cap: 1,000,000,000.
 - Migration 0024 adds a seeded 10-item catalog, per-character item inventory and item transaction ledger. Admins can create custom item definitions and grant existing items, with active-definition checks, per-item stack caps, idempotency and audit records. Item consumption/effects are not yet wired into gameplay.
 - Player search includes character IDs so admins can target a character for resource/item grants. Search roles remain owner/administrator/support; grant and catalog changes are owner/administrator only.
-- The admin panel is still a development console, not a complete operations dashboard. Character progression editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
-- GitHub Actions run 47666709939 (commit 7f2adf62e5180f6573651514623747b347f3c852) completed successfully: migrations 0001–0024, schema smoke checks, .NET Release build and all 50 tests passed. CI does not compile Unity or validate the browser UI.
+- Castle level editing is implemented for owner/administrator: it updates the character and Main Castle rows together and blocks unsafe downgrades below existing/queued building levels.
+- Troop grants use a dedicated ledger and preserve existing March/garrison allocations. Chat `/mute <accountId> <minutes> <reason>` and `/unmute <accountId>` are restricted to owner/administrator/moderator; mutes are realm-scoped, expire automatically, block chat sends and are audited. Owner/admin targets are protected.
+- The admin panel is still a development console, not a complete operations dashboard. Immortal/Dragon progression editing, troop allocation editing, reward bundles, server/realm lifecycle, events, analytics, payments and advanced moderation workflows remain unimplemented.
+- GitHub Actions run 47667759859 (commit 5529a827528b0d1e796e1af2dedb56e6bbacdbe5) completed successfully: migrations 0001–0026, schema smoke checks, .NET Release build and all 55 tests passed. CI does not compile Unity or validate the browser UI.
 
 
 - Admin resource grants: owner/administrator-only, transactional balance update + economy ledger + audit, idempotency key.
