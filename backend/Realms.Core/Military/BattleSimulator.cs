@@ -121,7 +121,7 @@ public static class BattleSimulator
                 var damage = Math.Max(1L, raw - mitigation);
                 if (target.Unit.Row == BattleRow.Back && turn.State.Unit.BackRowDamageBonusPct > 0)
                     damage = checked((long)Math.Floor(damage * (1d + turn.State.Unit.BackRowDamageBonusPct)));
-                if (target.Hp <= checked((long)target.Unit.Health * target.Unit.Quantity * 30L) / 100L
+                if (target.Hp <= target.Unit.Health * (double)target.Unit.Quantity * 0.30d
                     && turn.State.Unit.ExecuteDamageBonusPct > 0)
                     damage = checked((long)Math.Floor(damage * (1d + turn.State.Unit.ExecuteDamageBonusPct)));
                 damage = Math.Min(damage, target.Hp);
