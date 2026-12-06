@@ -8,7 +8,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 ## Status summary
 
 - Backend source: substantial first vertical slice implemented.
-- Database migrations: 0001–0017 committed.
+- Database migrations: 0001–0018 committed.
 - CI: run 47598387349, commit caed7dc2, success. It applied migrations 0001–0017 to disposable PostgreSQL 17, ran the character initialization smoke test, restored .NET dependencies, built Release and ran automated tests.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
@@ -66,7 +66,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Further PostgreSQL integration, concurrency and failure-injection tests are still required. Report save, casualties and rewards are not one end-to-end atomic operation.
 
 ### World map and Marches
-- Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims.
+- Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims. Migration 0018 grants five common starter Immortals and fills the first March formation.
 - WorldMapService and authenticated routes for map, March dispatch, journey refresh/arrival processing, return and resource gathering.
 - Gather limit is 5,000 units per journey (provisional); claim, node stock, ledger and wallet are updated transactionally.
 - Monster rewards are configurable per level (provisional).
@@ -85,6 +85,8 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Recent hardening completed (source committed; CI verified)
 
+- Migration 0018 adds five common starter Immortals and assigns them to March I for new characters; existing characters with no Immortals are backfilled. The database smoke test now asserts five Immortals and five March I slots.
+
 - March battle resolution now retains March row locks through report persistence and casualty application using PostgreSQL NO KEY UPDATE semantics.
 - PvE idempotency is rechecked immediately after acquiring the March lock, preventing a concurrent retry from being misclassified as a second fight.
 - Battle report idempotency now rejects reuse of a key for a different battle target/participants instead of silently returning an unrelated report.
@@ -94,7 +96,7 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 
 ## Database migrations
 
-0001–0017 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
+0001–0018 are listed in [database/README.md](../database/README.md). GitHub Actions applies them to a disposable PostgreSQL 17 service only. No production database has been migrated.
 
 ## Not implemented / planned
 
