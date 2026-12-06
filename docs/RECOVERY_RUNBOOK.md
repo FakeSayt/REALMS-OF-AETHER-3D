@@ -125,7 +125,7 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Implemented: admin identity, audit read, player search by email/nickname (owner/admin/support), account lock/unlock (owner/admin, reason required, active sessions revoked, self-lock and owner-lock prevented), resource grants, item catalog/custom item definitions/item grants, troop grants, Castle level editing, world chat, `/help`, role-gated `/announce`, `/mute` and `/unmute`.
 - Implemented resource grants (five resource types), seeded/custom item catalog, item inventory grants, troop grants, Castle level override, Immortal/Dragon grants and level/star/XP editing, owner-only audited role management, manual realm lifecycle and event scheduling. Event management allows event_manager, owner and administrator; grants/progression/realm changes require owner/administrator.
 - Item effects/consumption are not wired into gameplay. Not yet implemented: troop allocation editing, reward bundles, realm lifecycle tools, events, analytics, advanced moderation and alliance chat.
-- Latest backend CI run: 47668892671, commit 681a54a425e616d68e1b67f4b28e69bd02d22727, success: migrations 0001–0028, schema smoke checks, .NET Release build and all 58 tests. This does not compile Unity or verify the web UI in a real browser.
+- Latest backend CI run: 47669344387, commit 10348e48d5568642f8779fa6f2e5ba8fad9200bc, success: migrations 0001–0029, schema smoke checks, .NET Release build and all 60 tests. This does not compile Unity or verify the web UI in a real browser.
 
 
 ### Admin inventory and progression tools
@@ -148,6 +148,10 @@ CI applies these to disposable PostgreSQL 17 only. They have NOT been applied to
 - Admin console can list realms with active character counts, create new realms in `planned` state, and change status among `planned`, `open`, `maintenance`, and `closed`.
 - Status changes are audited and serialized. The last open realm cannot be taken offline; populated realms cannot be closed; closed realms cannot be reopened through this endpoint.
 - `maintenance` currently blocks new character creation because only `open` realms are selectable; existing sessions are not suspended. Realm merge/migration and capacity management are not implemented.
+
+### Operational analytics
+- Owner/administrator can query total and active accounts, active characters, open realms, world chat messages in the last 24 hours and admin audit actions in the last 24 hours.
+- No online-presence heartbeat, revenue, shop conversion or retention metrics exist yet; do not label active accounts as online players.
 
 ### Event scheduling administration
 - Migration 0029 creates `game_events` with unique slugs, event types, schedule windows, status transitions and creator/updater attribution.
