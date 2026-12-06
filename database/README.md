@@ -33,8 +33,9 @@ Current migrations:
 25. 0025_troop_inventory_ledger.sql — idempotent audit ledger for admin troop grants and future reward sources.
 26. 0026_realm_chat_moderation.sql — realm-scoped timed chat mutes, reason and moderator attribution.
 27. 0027_admin_dragon_grants.sql — idempotent audited admin Dragon grants and character Dragon linkage.
+28. 0028_admin_immortal_grants.sql — idempotent audited admin Immortal grants and automatic skill initialization.
 
-Migrations 0001–0027 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
+Migrations 0001–0028 are checked by the disposable PostgreSQL service used by GitHub Actions; they have not been applied to a live or production database. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
 Important:
 - Troop progression now contains T1–T10 for infantry, cavalry, archers, and magic. T4–T10 stat, cost, and training curves are initial balance values and should be tuned using combat and economy telemetry.
