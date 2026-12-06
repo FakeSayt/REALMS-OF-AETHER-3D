@@ -42,7 +42,7 @@ namespace RealmsOfAether.Editor
                 }
             }
 
-            CreateCastle(hexMesh, stone, roof);
+            CreateCastle(stone, roof);
             CreateMarker("Shadow Wolf Pack • Lv.1", 3, 2, monster, PrimitiveType.Capsule, 1.15f);
             CreateMarker("Fire Golem • Lv.3", -4, 3, monster, PrimitiveType.Capsule, 1.35f);
             CreateMarker("Food Grove", 2, -3, resource, PrimitiveType.Cylinder, 0.9f);
@@ -99,7 +99,7 @@ namespace RealmsOfAether.Editor
             renderer.sharedMaterial = material;
         }
 
-        private static void CreateCastle(Mesh mesh, Material stone, Material roof)
+        private static void CreateCastle(Material stone, Material roof)
         {
             var position = HexWorldLayout.AxialToWorld(0, 0);
             CreatePrimitive("Player Castle Keep", PrimitiveType.Cube,
