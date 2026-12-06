@@ -65,7 +65,7 @@ namespace RealmsOfAether.Client
             }));
         }
 
-        public void SendMessage(string message)
+        public new void SendMessage(string message)
         {
             if (!EnsureConfigured()) return;
             var payload = JsonUtility.ToJson(new SendChatMessagePayload { message = message });
