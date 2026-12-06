@@ -133,22 +133,20 @@ public sealed class MarchBattleService(
 
         var defender = CreateMonsterSquad(monsterObjectId, monsterName, monsterLevel);
         var result = BattleSimulator.Simulate(attacker.Squad, defender);
+
+        // Release March/monster row locks before the report insert. The report has
+        // foreign keys to the March, so inserting it while holding FOR UPDATE locks
+        // from another connection would block on its own uncommitted transaction.
+        await transaction.CommitAsync(cancellationToken);
+
         var reportId = await reports.SaveAsync("pve", characterId, marchId,
             null, null, "monster", monsterObjectId.ToString(), key,
             attacker.Squad, defender, result, cancellationToken);
         await casualties.ApplyAsync(reportId, cancellationToken);
 
         if (result.Winner == BattleSide.Attacker)
-        {
-            await using var defeat = new NpgsqlCommand("""
-                UPDATE world_objects SET state = 'depleted'
-                 WHERE id = @monster_id AND state = 'active';
-                """, connection, transaction);
-            defeat.Parameters.AddWithValue("monster_id", monsterObjectId);
-            await defeat.ExecuteNonQueryAsync(cancellationToken);
-        }
+            await MarkMonsterDefeatedAsync(monsterObjectId, cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
         return reportId;
     }
 
