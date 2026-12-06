@@ -9,7 +9,7 @@ Recovery instructions: [RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)
 
 - Backend source: substantial first vertical slice implemented.
 - Database migrations: 0001–0022 committed.
-- CI: run 47657156737, commit 193f3b2d49887dc8c8d96f2a1fd70c20d3dd1a18, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded and all 45 tests passed, including Immortal skill upgrade exact-once spending, skill effects in battle snapshots and concurrent PvE XP award retries.
+- CI: run 47657417436, commit 3e27f5fd4a5b2d58c7aed1f40c8193f473e53f96, completed successfully: migrations 0001–0022 applied to disposable PostgreSQL 17, Release build succeeded and all 45 tests passed, including Immortal skill upgrade exact-once spending, combat stat bonuses, automatic XP level-up, and concurrent PvE/PvP XP awards exactly once.
 - Unity: project/scripts/scene generators committed; not opened or tested in Unity Editor.
 - Production: no production database, public game server, player website, admin website or live payment delivery is deployed.
 
@@ -71,9 +71,9 @@ Important distinction: CI success verifies the tested commit and pipeline. It do
 - Unity `ImmortalApiClient` can request and deserialize the roster for future UI integration.
 - Migration 0021 adds immutable skill-upgrade history and unique command idempotency.
 - `ImmortalSkillUpgradeService` and authenticated `POST /api/v1/characters/{characterId}/immortals/{immortalId}/skills/{skillId}/upgrade` implement server-side role/level checks, a provisional Gold cost, transactional wallet/ledger updates, and exact-once retry behavior.
-- Migration 0022 adds an exact-once battle XP ledger. `ImmortalExperienceService` awards server-defined participation XP from immutable battle snapshots to every participating Immortal; PvP/PvE retries can safely recover missing awards. Current provisional award is 50 XP for participation plus 25 XP for the winning side.
+- Migration 0022 adds an exact-once battle XP ledger. `ImmortalExperienceService` awards server-defined participation XP from immutable battle snapshots to every participating Immortal; PvP/PvE retries can safely recover missing awards. Current provisional award is 50 XP for participation plus 25 XP for the winning side. XP is cumulative; automatic level-up uses a provisional next-level threshold of 100 × current level² total XP, capped at level 100.
 - `MarchBattleService` applies unlocked `attack_pct`, `defense_pct` and `health_pct` skill bonuses to Immortal stats before simulation. Healing, execute, back-row and team aura effects are not wired yet.
-- PostgreSQL tests verify skill upgrade spends Gold once, attack skill changes the battle snapshot, and concurrent PvE retries award XP to five Immortals exactly once. Run 47657156737 passed all 45 tests.
+- PostgreSQL tests verify skill upgrade spends Gold once, attack skill changes the battle snapshot, PvE/PvP retries award XP to both sides exactly once, and battle XP can trigger a level-up. Run 47657417436 passed all 45 tests.
 
 ### World map and Marches
 - Migrations 0014–0017 add axial map, world objects, castle coordinates, March journeys, local radius-20 areas, monster/resource/ruin objects and gather claims. Migration 0018 grants five common starter Immortals and fills the first March formation.
