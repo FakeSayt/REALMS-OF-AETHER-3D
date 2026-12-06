@@ -10,6 +10,7 @@ Current migrations:
 2. 0002_castle_and_construction.sql — 20 fixed building slots, character building levels, three construction queues, upgrade history, and Warehouse-based offline production caps.
 3. 0003_troops_and_training.sql — troop definitions, per-character troop inventories, training queue, training history, and March/garrison allocation records.
 4. 0004_immortals_dragons_marches.sql — Immortal and dragon definitions/ownership, five March slots per character, five Immortal positions per March, and garrison ownership.
+5. 0005_account_sessions.sql — revocable bearer sessions; only SHA-256 token hashes are persisted.
 
 These migrations have been committed but have not yet been executed against a PostgreSQL instance. Back up the database before applying migrations to any non-disposable environment. Never edit an applied migration; add a new numbered migration for changes.
 
