@@ -124,11 +124,14 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
                    o.display_name, j.distance_hexes, j.started_at, j.arrives_at, j.returned_at
               FROM march_journeys j
               JOIN world_objects o ON o.id = j.target_object_id
-             WHERE j.character_id = @character_id AND j.command_idempotency_key = @key;
+              JOIN player_characters c ON c.id = j.character_id
+             WHERE j.character_id = @character_id AND c.account_id = @account_id
+               AND j.command_idempotency_key = @key;
             """, connection, transaction))
         {
             prior.Parameters.AddWithValue("character_id", characterId);
             prior.Parameters.AddWithValue("key", key);
+            prior.Parameters.AddWithValue("account_id", accountId);
             await using var reader = await prior.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
             {
