@@ -129,6 +129,7 @@ Four branches:
 Research levels, prerequisites, costs, durations and effect values are server-owned. Current migration seeds 20 initial research definitions; this is a starter catalogue, not the final tree.
 
 ### 3.3 Troops, Immortals, dragons and equipment
+- Every new character starts with five common Immortals (Rowan, Darius, Mira, Sylvi, Orin) already placed in March I as 3 front + 2 back. This is implemented by migration 0018; initial stats are tuning defaults.
 - Four troop classes: Infantry, Cavalry, Archer, Magic.
 - Target troop tiers T1–T10. Current DB seed contains T1–T3 for each class only.
 - Proposed Barracks unlock milestones: T1 start; T2 level 5; T3 level 10; T4 level 15; T5 level 20; T6 level 25; T7 level 30; T8 level 35; T9 level 40; T10 level 45. Barracks level 50 may grant special training/capacity bonuses. This is proposed tuning, not final balance.
@@ -254,6 +255,7 @@ Status labels:
 - Migration 0014 creates axial world tiles, objects, castle coordinates, March journey records and constraints.
 - Migration 0016 creates radius-20 local hex area around each castle, nearby monster/ruin/resource nodes, and backfills existing castles.
 - Migration 0017 creates one-time gather claims.
+- Migration 0018 grants five common starter Immortals (Rowan, Darius, Mira, Sylvi, Orin) and assigns them to March I for new characters; backfills existing characters with no Immortals.
 - WorldMapService and authenticated routes:
   - GET /api/v1/characters/{characterId}/world?radius=12
   - POST /api/v1/characters/{characterId}/world/marches/{marchId}/dispatch
@@ -283,7 +285,7 @@ Not done:
 - No finished character/castle art, animation, UI/UX, sound or production assets.
 
 ### 4.7 Database/deployment reality
-- SQL migrations 0001–0017 exist.
+- SQL migrations 0001–0018 exist.
 - CI applies them to disposable PostgreSQL 17 only.
 - Local development Compose file exists.
 - No production database has been provisioned or migrated.
