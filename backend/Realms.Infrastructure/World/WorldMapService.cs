@@ -309,7 +309,7 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
               JOIN player_characters c ON c.id = j.character_id
               JOIN world_objects o ON o.id = j.target_object_id
              WHERE j.character_id = @character_id AND c.account_id = @account_id
-               AND j.march_id = @march_id
+               AND c.deleted_at IS NULL AND j.march_id = @march_id
                AND j.state IN ('outbound', 'at_target', 'returning')
              ORDER BY j.created_at DESC LIMIT 1
              FOR UPDATE OF j;
@@ -371,7 +371,7 @@ public sealed class WorldMapService(NpgsqlDataSource dataSource)
               JOIN player_characters c ON c.id = j.character_id
               JOIN world_objects o ON o.id = j.target_object_id
              WHERE j.character_id = @character_id AND c.account_id = @account_id
-               AND j.march_id = @march_id
+               AND c.deleted_at IS NULL AND j.march_id = @march_id
                AND j.state = 'at_target' AND j.mission = 'gather'
                AND o.object_type = 'resource_node'
              ORDER BY j.created_at DESC
