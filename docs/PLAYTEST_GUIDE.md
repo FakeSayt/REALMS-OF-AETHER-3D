@@ -179,6 +179,8 @@ The backend controls travel arrival using database time. A client cannot skip th
 - Troop grants add units to the character's unassigned inventory reserve. They do not automatically add units to a March or garrison.
 - Item definitions and inventory are persisted, but using/consuming speedups, shields, teleport scrolls and other items is not implemented yet.
 
+- In world chat, owner/administrator/moderator can use `/mute <nickname> <minutes> <reason>` (1–10,080 minutes) and `/unmute <nickname> <reason>`. Mutes are realm-scoped, enforced by the backend and written to the admin audit log. Staff accounts are protected from these player moderation commands.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
