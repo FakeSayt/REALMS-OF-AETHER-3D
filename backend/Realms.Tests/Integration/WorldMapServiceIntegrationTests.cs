@@ -201,6 +201,147 @@ public sealed class WorldMapServiceIntegrationTests
     }
 
     [Fact]
+
+    [Fact]
+    public async Task AdminTroopAllocationChangesAreAuditedIdempotentAndRespectHealthyArmy()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var admin = new AdminService(dataSource);
+        await admin.GrantTroopsAsync(accountId, characterId, "infantry_t1", 1000,
+            "integration-allocation-fund-01", "Fund allocation integration test");
+
+        Guid marchId, garrisonId;
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            await using var march = new NpgsqlCommand("""
+                SELECT id FROM character_marches
+                 WHERE character_id = @character AND march_number = 1;
+                """, connection);
+            march.Parameters.AddWithValue("character", characterId);
+            marchId = (Guid)(await march.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Starter march missing."));
+
+            await using var garrison = new NpgsqlCommand("""
+                SELECT id FROM character_garrisons WHERE character_id = @character;
+                """, connection);
+            garrison.Parameters.AddWithValue("character", characterId);
+            garrisonId = (Guid)(await garrison.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Starter garrison missing."));
+        }
+
+        const string key = "integration-admin-allocation-01";
+        var first = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
+            "march", marchId, 700, key, "Integration allocation assignment");
+        var retry = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
+            "march", marchId, 700, key, "Integration allocation assignment");
+        Assert.False(first.AlreadyProcessed);
+        Assert.True(retry.AlreadyProcessed);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
+                "garrison", garrisonId, 400, "integration-admin-allocation-02",
+                "Reject excess garrison assignment"));
+
+        var cleared = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
+            "march", marchId, 0, "integration-admin-allocation-03", "Clear integration allocation");
+        Assert.Equal(0, cleared.Quantity);
+
+        await using var verify = await dataSource.OpenConnectionAsync();
+        await using var ledger = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_troop_allocation_changes
+             WHERE character_id = @character AND troop_id = 'infantry_t1';
+            """, verify);
+        ledger.Parameters.AddWithValue("character", characterId);
+        Assert.Equal(2, Convert.ToInt32(await ledger.ExecuteScalarAsync()));
+
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor AND action = 'player.troop_allocation_changed'
+               AND target_id = @target;
+            """, verify);
+        audit.Parameters.AddWithValue("actor", accountId);
+        audit.Parameters.AddWithValue("target", characterId.ToString());
+        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
+    [Fact]
+    public async Task AdminRewardBundleGrantAppliesAllLedgersOnceAndRollsBackOnInvalidStack()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var admin = new AdminService(dataSource);
+        var foodBefore = await ReadResourceBalanceAsync(dataSource, characterId, "food");
+        var shieldBefore = await ReadCharacterItemQuantityAsync(dataSource, characterId, "peace_shield_8h");
+
+        var bundle = await admin.CreateRewardBundleAsync(accountId, "integration-reward-pack",
+            "Integration Reward Pack", "Reward bundle used by database integration tests.",
+            new AdminRewardBundleEntryInput[]
+            {
+                new("resource", "food", null, null, 3000),
+                new("item", null, "peace_shield_8h", null, 2),
+                new("troop", null, null, "infantry_t1", 150)
+            }, "Integration test reward bundle creation");
+
+        const string key = "integration-reward-bundle-grant-01";
+        var first = await admin.GrantRewardBundleAsync(accountId, characterId, bundle.Id, key,
+            "Integration test reward bundle grant");
+        var retry = await admin.GrantRewardBundleAsync(accountId, characterId, bundle.Id, key,
+            "Integration test reward bundle grant");
+        Assert.False(first.AlreadyProcessed);
+        Assert.True(retry.AlreadyProcessed);
+        Assert.Equal(first.GrantId, retry.GrantId);
+        Assert.Equal(foodBefore + 3000, await ReadResourceBalanceAsync(dataSource, characterId, "food"));
+        Assert.Equal(shieldBefore + 2, await ReadCharacterItemQuantityAsync(dataSource, characterId, "peace_shield_8h"));
+
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            await using var troops = new NpgsqlCommand("""
+                SELECT quantity FROM character_troops
+                 WHERE character_id = @character AND troop_id = 'infantry_t1';
+                """, connection);
+            troops.Parameters.AddWithValue("character", characterId);
+            Assert.Equal(150L, (long)(await troops.ExecuteScalarAsync() ?? 0L));
+
+            await using var grants = new NpgsqlCommand("""
+                SELECT count(*) FROM admin_reward_bundle_grants
+                 WHERE idempotency_key = @key;
+                """, connection);
+            grants.Parameters.AddWithValue("key", $"admin-reward-bundle:{accountId:N}:{characterId:N}:{key}");
+            Assert.Equal(1, Convert.ToInt32(await grants.ExecuteScalarAsync()));
+        }
+
+        var maxStack = await ReadItemMaxStackAsync(dataSource, "peace_shield_8h");
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        await using (var set = new NpgsqlCommand("""
+            UPDATE character_items SET quantity = @quantity
+             WHERE character_id = @character AND item_id = 'peace_shield_8h';
+            """, connection))
+        {
+            set.Parameters.AddWithValue("quantity", maxStack - 1);
+            set.Parameters.AddWithValue("character", characterId);
+            await set.ExecuteNonQueryAsync();
+        }
+
+        var invalidBundle = await admin.CreateRewardBundleAsync(accountId, "integration-invalid-pack",
+            "Integration Invalid Pack", "Must fail atomically when an item stack would overflow.",
+            new AdminRewardBundleEntryInput[]
+            {
+                new("resource", "wood", null, null, 5000),
+                new("item", null, "peace_shield_8h", null, 2)
+            }, "Integration invalid reward bundle creation");
+        var woodBefore = await ReadResourceBalanceAsync(dataSource, characterId, "wood");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            admin.GrantRewardBundleAsync(accountId, characterId, invalidBundle.Id,
+                "integration-reward-bundle-grant-02", "Test atomic reward bundle rollback"));
+        Assert.Equal(woodBefore, await ReadResourceBalanceAsync(dataSource, characterId, "wood"));
+    }
+
     public async Task AdminAnalyticsSnapshotReturnsOperationalDatabaseCounts()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
