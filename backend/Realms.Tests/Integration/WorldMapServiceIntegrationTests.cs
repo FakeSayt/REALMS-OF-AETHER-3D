@@ -316,6 +316,13 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.Equal(5, await CountImmortalExperienceAwardsAsync(dataSource, reportId, characterId));
         Assert.Equal(winner == "attacker" ? 375 : 250,
             await SumImmortalExperienceAwardsAsync(dataSource, reportId, characterId));
+        var roster = await new ImmortalProgressionService(dataSource).GetRosterAsync(accountId, characterId);
+        Assert.NotNull(roster);
+        Assert.All(roster, immortal =>
+        {
+            Assert.Equal(winner == "attacker" ? 75L : 50L, immortal.Experience);
+            Assert.Equal((short)1, immortal.Level);
+        });
     }
 
     [Fact]
