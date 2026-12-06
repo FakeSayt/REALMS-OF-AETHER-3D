@@ -10,14 +10,13 @@ public sealed class MarchBattleRequestException(string code, string message) : E
 
 /// <summary>
 /// Loads both Marches from authoritative PostgreSQL state, simulates the encounter,
-/// and stores an immutable report. Initial integration is limited to March-vs-March
-/// battles; casualty application and travel arrival processing are separate steps.
+/// and stores an immutable report. Both Marches must have arrived at the same world hex.
 /// </summary>
 public sealed class MarchBattleService(
     NpgsqlDataSource dataSource,
     BattleReportService reports, BattleCasualtyService casualties)
 {
-    private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId);
+    private sealed record MarchHeader(Guid CharacterId, Guid RealmId, Guid? DragonId, int Q, int R);
     private sealed record LoadedMarch(MarchHeader Header, BattleSquad Squad);
 
     public async Task<Guid> ResolveAsync(
@@ -44,6 +43,8 @@ public sealed class MarchBattleService(
             throw new MarchBattleRequestException("defender_march_not_found", "Defending March was not found.");
         if (attacker.Header.RealmId != defender.Header.RealmId)
             throw new MarchBattleRequestException("different_realm", "Both Marches must belong to the same realm.");
+        if (attacker.Header.Q != defender.Header.Q || attacker.Header.R != defender.Header.R)
+            throw new MarchBattleRequestException("marches_not_co_located", "Both Marches must be at the same world-map hex before combat.");
 
         var result = BattleSimulator.Simulate(attacker.Squad, defender.Squad);
         await transaction.CommitAsync(cancellationToken);
@@ -68,15 +69,20 @@ public sealed class MarchBattleService(
         CancellationToken cancellationToken)
     {
         await using var headerCommand = new NpgsqlCommand("""
-            SELECT pc.realm_id, cm.dragon_id
+            SELECT pc.realm_id, cm.dragon_id, j.target_q, j.target_r
               FROM character_marches cm
               JOIN player_characters pc ON pc.id = cm.character_id
+              JOIN march_journeys j ON j.march_id = cm.id
+                                   AND j.character_id = cm.character_id
+                                   AND j.state = 'at_target'
              WHERE cm.id = @march_id
                AND cm.character_id = @character_id
                AND cm.is_unlocked = TRUE
-               AND cm.status <> 'disabled'
+               AND cm.status = 'marching'
                AND pc.deleted_at IS NULL
                AND (@account_id IS NULL OR pc.account_id = @account_id)
+             ORDER BY j.created_at DESC
+             LIMIT 1
              FOR UPDATE OF cm;
             """, connection, transaction);
         headerCommand.Parameters.AddWithValue("march_id", marchId);
@@ -85,7 +91,8 @@ public sealed class MarchBattleService(
         await using var headerReader = await headerCommand.ExecuteReaderAsync(cancellationToken);
         if (!await headerReader.ReadAsync(cancellationToken)) return null;
         var header = new MarchHeader(characterId, headerReader.GetGuid(0),
-            headerReader.IsDBNull(1) ? null : headerReader.GetGuid(1));
+            headerReader.IsDBNull(1) ? null : headerReader.GetGuid(1),
+            headerReader.GetInt32(2), headerReader.GetInt32(3));
         await headerReader.DisposeAsync();
 
         var immortals = new List<BattleUnit>();
