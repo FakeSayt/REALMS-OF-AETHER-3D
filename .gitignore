@@ -42,3 +42,6 @@ unity-client/**/*.unityproj
 !.env.example
 appsettings.Local.json
 secrets.json
+
+# Local Unity build logs
+unity-windows-build.log
