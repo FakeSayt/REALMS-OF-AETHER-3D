@@ -66,7 +66,7 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
         if (normalized.StartsWith('/'))
         {
             if (normalized.Equals("/help", StringComparison.OrdinalIgnoreCase))
-                return await InsertAsync(connection, identity.RealmId, "system", null, null,
+                return await InsertAsync(connection, identity.RealmId, "world", null, null,
                     "Aether System", "Commands: /help; /announce <message> (owner/admin/event manager); /mute <accountId> <minutes> <reason> and /unmute <accountId> (owner/admin/moderator).",
                     "system", ct);
 
@@ -105,8 +105,10 @@ public sealed class ChatService(NpgsqlDataSource dataSource)
                     mute.Parameters.AddWithValue("actor", accountId);
                     mute.Parameters.AddWithValue("reason", reason);
                     mute.Parameters.AddWithValue("minutes", minutes);
-                    expiresAt = (DateTimeOffset)(await mute.ExecuteScalarAsync(ct)
-                        ?? throw new InvalidOperationException("Mute operation returned no expiry."));
+                    await using var muteReader = await mute.ExecuteReaderAsync(ct);
+                    if (!await muteReader.ReadAsync(ct))
+                        throw new InvalidOperationException("Mute operation returned no expiry.");
+                    expiresAt = muteReader.GetFieldValue<DateTimeOffset>(0);
                 }
                 await AdminService.WriteAuditAsync(connection, transaction, accountId, "chat.player_muted",
                     "account", targetAccountId.ToString(), reason,
