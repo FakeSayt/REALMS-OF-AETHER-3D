@@ -49,6 +49,30 @@ public sealed class BattleSimulatorTests
         Assert.False(frontStillAliveAtFirstBackHit);
     }
 
+
+    [Fact]
+    public void Simulate_AppliesBackRowDamageBonusOnlyWhenTargetingBackRow()
+    {
+        static BattleSquad Build(string prefix, double bonus)
+        {
+            var immortals = Enumerable.Range(1, 5).Select(i => new BattleUnit(
+                $"{prefix}-immortal-{i}", $"Immortal {i}", 100, 0, 100,
+                Row: i <= 3 ? BattleRow.Front : BattleRow.Back,
+                CanTargetBackRow: true,
+                BackRowDamageBonusPct: bonus)).ToArray();
+            return new BattleSquad(immortals, []);
+        }
+
+        var defender = Build("d", 0);
+        var normal = BattleSimulator.Simulate(Build("a", 0), defender);
+        var enhanced = BattleSimulator.Simulate(Build("a", 0.5), defender);
+
+        var normalBackHit = normal.RoundLog.First(x => x.TargetUnitId == "d-immortal-4");
+        var enhancedBackHit = enhanced.RoundLog.First(x => x.TargetUnitId == "d-immortal-4");
+        Assert.Equal(100, normalBackHit.Damage);
+        Assert.Equal(150, enhancedBackHit.Damage);
+    }
+
     [Fact]
     public void Validate_RequiresExactlyFiveImmortals()
     {
