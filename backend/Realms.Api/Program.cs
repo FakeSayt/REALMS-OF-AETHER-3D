@@ -806,6 +806,79 @@ adminRoutes.MapPost("/characters/{characterId:guid}/troops/grant", async (Guid c
     }
 });
 
+
+adminRoutes.MapGet("/characters/{characterId:guid}/immortals", async (Guid characterId,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var result = await admins.GetCharacterImmortalsAsync(characterId, ct);
+    return result is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(result);
+});
+
+adminRoutes.MapGet("/characters/{characterId:guid}/dragons", async (Guid characterId,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var result = await admins.GetCharacterDragonsAsync(characterId, ct);
+    return result is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(result);
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/immortals/{immortalId:guid}/progress", async (
+    Guid characterId, Guid immortalId, AdminSetUnitProgressRequest request,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SetImmortalProgressAsync(actor.AccountId, characterId,
+            immortalId, request.Level, request.Stars, request.Experience, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { error = "immortal_or_character_not_found", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_immortal_progress", message = ex.Message });
+    }
+});
+
+adminRoutes.MapPost("/characters/{characterId:guid}/dragons/{dragonId:guid}/progress", async (
+    Guid characterId, Guid dragonId, AdminSetUnitProgressRequest request,
+    HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.SetDragonProgressAsync(actor.AccountId, characterId,
+            dragonId, request.Level, request.Stars, request.Experience, request.Reason, ct));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { error = "dragon_or_character_not_found", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_dragon_progress", message = ex.Message });
+    }
+});
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -881,3 +954,5 @@ internal sealed record AdminGrantItemsRequest(string ItemId, long Amount, string
 internal sealed record AdminSetCastleLevelRequest(short TargetLevel, string Reason);
 
 internal sealed record AdminGrantTroopsRequest(string TroopId, long Amount, string IdempotencyKey, string Reason);
+
+internal sealed record AdminSetUnitProgressRequest(short Level, short Stars, long Experience, string Reason);
