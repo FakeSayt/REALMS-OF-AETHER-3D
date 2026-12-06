@@ -1,0 +1,236 @@
+using Npgsql;
+using Realms.Infrastructure.World;
+using Xunit;
+
+namespace Realms.Tests.Integration;
+
+/// <summary>
+/// Runs against the disposable PostgreSQL instance created by backend-ci.yml.
+/// The test database must already have all numbered migrations applied.
+/// </summary>
+public sealed class WorldMapServiceIntegrationTests
+{
+    [Fact]
+    public async Task MarchCanDispatchGatherReturnAndRetryWithoutDuplicatingResources()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return; // Local unit-test runs remain self-contained; CI always supplies PostgreSQL.
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, marchId, realmId) = await CreateCharacterAsync(dataSource);
+        var service = new WorldMapService(dataSource);
+        var targetId = await FindActiveResourceNodeAsync(dataSource, realmId);
+        const string key = "integration-gather-roundtrip-001";
+
+        var dispatched = await service.DispatchAsync(
+            accountId, characterId, marchId, targetId, "gather", key);
+        var retry = await service.DispatchAsync(
+            accountId, characterId, marchId, targetId, "gather", key);
+
+        Assert.Equal(dispatched.JourneyId, retry.JourneyId);
+        Assert.Equal("outbound", retry.State);
+
+        await SetJourneyDueAsync(dataSource, dispatched.JourneyId);
+        var arrived = await service.ProcessJourneyAsync(accountId, characterId, marchId);
+        Assert.NotNull(arrived);
+        Assert.Equal("at_target", arrived.State);
+
+        var before = await ReadResourceBalanceAsync(dataSource, characterId, "food");
+        var firstGather = await service.GatherAsync(accountId, characterId, marchId);
+        var secondGather = await service.GatherAsync(accountId, characterId, marchId);
+        var after = await ReadResourceBalanceAsync(dataSource, characterId, "food");
+
+        Assert.Equal(firstGather, secondGather);
+        Assert.Equal(5000, firstGather.Amount);
+        Assert.Equal(before + firstGather.Amount, after);
+        Assert.Equal(1, await CountGatherClaimsAsync(dataSource, dispatched.JourneyId));
+        Assert.Equal(1, await CountGatherLedgerEntriesAsync(dataSource, dispatched.JourneyId));
+
+        var returning = await service.ReturnAsync(accountId, characterId, marchId);
+        Assert.Equal("returning", returning.State);
+        await SetJourneyDueAsync(dataSource, dispatched.JourneyId);
+        var completed = await service.ProcessJourneyAsync(accountId, characterId, marchId);
+
+        Assert.NotNull(completed);
+        Assert.Equal("completed", completed.State);
+        Assert.Equal("idle", await ReadMarchStatusAsync(dataSource, marchId));
+    }
+
+    [Fact]
+    public async Task MarchCommandRejectsAnIdempotencyKeyReusedForAnotherTarget()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, marchId, realmId) = await CreateCharacterAsync(dataSource);
+        var service = new WorldMapService(dataSource);
+        var targets = await FindTwoActiveResourceNodesAsync(dataSource, realmId);
+        const string key = "integration-gather-key-reuse-002";
+
+        await service.DispatchAsync(accountId, characterId, marchId, targets.First,
+            "gather", key);
+
+        var exception = await Assert.ThrowsAsync<WorldMapRequestException>(() =>
+            service.DispatchAsync(accountId, characterId, marchId, targets.Second,
+                "gather", key));
+
+        Assert.Equal("idempotency_key_reused", exception.Code);
+    }
+
+    [Fact]
+    public async Task MarchCannotBeDispatchedByAnAccountThatDoesNotOwnCharacter()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (_, characterId, marchId, realmId) = await CreateCharacterAsync(dataSource);
+        var service = new WorldMapService(dataSource);
+        var targetId = await FindActiveResourceNodeAsync(dataSource, realmId);
+
+        var exception = await Assert.ThrowsAsync<WorldMapRequestException>(() =>
+            service.DispatchAsync(Guid.NewGuid(), characterId, marchId,
+                targetId, "gather", "integration-wrong-owner-003"));
+
+        Assert.Equal("character_not_found", exception.Code);
+    }
+
+    private static async Task<(Guid AccountId, Guid CharacterId, Guid MarchId, Guid RealmId)>
+        CreateCharacterAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        Guid accountId;
+        await using (var account = new NpgsqlCommand("""
+            INSERT INTO accounts (email)
+            VALUES (@email)
+            RETURNING id;
+            """, connection))
+        {
+            account.Parameters.AddWithValue("email",
+                $"world-map-test-{Guid.NewGuid():N}@example.invalid");
+            accountId = (Guid)(await account.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Test account insert failed."));
+        }
+
+        Guid characterId;
+        Guid realmId;
+        await using (var character = new NpgsqlCommand("""
+            INSERT INTO player_characters (account_id, realm_id, nickname)
+            SELECT @account_id, id, @nickname
+              FROM realms WHERE slug = 'aether-001'
+            RETURNING id, realm_id;
+            """, connection))
+        {
+            character.Parameters.AddWithValue("account_id", accountId);
+            character.Parameters.AddWithValue("nickname", "Map" + Guid.NewGuid().ToString("N")[..10]);
+            await using var reader = await character.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
+                throw new InvalidOperationException("Seed realm aether-001 is missing.");
+            characterId = reader.GetGuid(0);
+            realmId = reader.GetGuid(1);
+        }
+
+        Guid marchId;
+        await using (var march = new NpgsqlCommand("""
+            SELECT id FROM character_marches
+             WHERE character_id = @character_id AND march_number = 1;
+            """, connection))
+        {
+            march.Parameters.AddWithValue("character_id", characterId);
+            marchId = (Guid)(await march.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Starter March I was not initialized."));
+        }
+
+        return (accountId, characterId, marchId, realmId);
+    }
+
+    private static async Task<Guid> FindActiveResourceNodeAsync(
+        NpgsqlDataSource dataSource, Guid realmId)
+    {
+        var pair = await FindTwoActiveResourceNodesAsync(dataSource, realmId);
+        return pair.First;
+    }
+
+    private static async Task<(Guid First, Guid Second)> FindTwoActiveResourceNodesAsync(
+        NpgsqlDataSource dataSource, Guid realmId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT id FROM world_objects
+             WHERE realm_id = @realm_id AND object_type = 'resource_node'
+               AND state = 'active' AND resource_amount > 0
+             ORDER BY id
+             LIMIT 2;
+            """, connection);
+        command.Parameters.AddWithValue("realm_id", realmId);
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+            throw new InvalidOperationException("No active resource nodes are seeded for the test realm.");
+        var first = reader.GetGuid(0);
+        if (!await reader.ReadAsync())
+            throw new InvalidOperationException("Two active resource nodes are required for the test.");
+        return (first, reader.GetGuid(0));
+    }
+
+    private static async Task SetJourneyDueAsync(NpgsqlDataSource dataSource, Guid journeyId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            UPDATE march_journeys
+               SET arrives_at = now() - interval '1 second'
+             WHERE id = @journey_id;
+            """, connection);
+        command.Parameters.AddWithValue("journey_id", journeyId);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
+    }
+
+    private static async Task<long> ReadResourceBalanceAsync(
+        NpgsqlDataSource dataSource, Guid characterId, string resourceType)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT amount FROM character_resources
+             WHERE character_id = @character_id AND resource_type = @resource_type;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("resource_type", resourceType);
+        return (long)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Resource row is missing."));
+    }
+
+    private static async Task<int> CountGatherClaimsAsync(NpgsqlDataSource dataSource, Guid journeyId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM march_gather_claims WHERE journey_id = @journey_id;", connection);
+        command.Parameters.AddWithValue("journey_id", journeyId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<int> CountGatherLedgerEntriesAsync(
+        NpgsqlDataSource dataSource, Guid journeyId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM resource_transactions
+             WHERE reference_id = @journey_id AND reason = 'world_gather';
+            """, connection);
+        command.Parameters.AddWithValue("journey_id", journeyId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<string> ReadMarchStatusAsync(
+        NpgsqlDataSource dataSource, Guid marchId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT status FROM character_marches WHERE id = @march_id;", connection);
+        command.Parameters.AddWithValue("march_id", marchId);
+        return (string)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("March row is missing."));
+    }
+}
