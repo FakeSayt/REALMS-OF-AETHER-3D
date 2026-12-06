@@ -90,6 +90,18 @@ BEGIN
         RAISE EXCEPTION 'Expected 20 Academy technologies, found %', row_count;
     END IF;
 
+    SELECT count(*) INTO row_count FROM hospital_rules;
+    IF row_count <> 1 THEN
+        RAISE EXCEPTION 'Expected one configurable hospital rule row, found %', row_count;
+    END IF;
+
+    SELECT count(*) INTO row_count
+      FROM hospital_healing_queue
+     WHERE character_id = test_character;
+    IF row_count <> 0 THEN
+        RAISE EXCEPTION 'New character unexpectedly has active hospital healing';
+    END IF;
+
     SELECT count(*) INTO row_count
       FROM construction_queue
      WHERE character_id = test_character;
