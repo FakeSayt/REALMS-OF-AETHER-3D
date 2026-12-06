@@ -46,6 +46,7 @@ jobs:
           } else {
             $env:UNITY_EDITOR_PATH = $unity.Source
           }
+          "UNITY_EDITOR_PATH=$env:UNITY_EDITOR_PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Host "Using Unity: $env:UNITY_EDITOR_PATH"
           & $env:UNITY_EDITOR_PATH -version
           if ($LASTEXITCODE -ne 0) { throw "Unity Editor could not start." }
