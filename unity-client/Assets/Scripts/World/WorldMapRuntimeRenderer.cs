@@ -19,6 +19,8 @@ namespace RealmsOfAether.Client.World
         [SerializeField] private Material resourceMaterial;
         [SerializeField] private Material ruinMaterial;
 
+        private static Mesh sharedHexMesh;
+
         private void Awake()
         {
             if (apiClient == null) apiClient = GetComponent<WorldMapApiClient>();
@@ -62,13 +64,13 @@ namespace RealmsOfAether.Client.World
                 foreach (var tile in map.tiles)
                 {
                     if (tile == null) continue;
-                    var item = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    item.name = "Server Hex " + tile.q + "," + tile.r + " • " + tile.terrain;
+                    var item = new GameObject("Server Hex " + tile.q + "," + tile.r + " • " + tile.terrain);
                     item.transform.SetParent(contentRoot, false);
                     item.transform.localPosition = HexWorldLayout.AxialToWorld(
-                        tile.q - map.centerQ, tile.r - map.centerR, tileSize) + Vector3.down * 0.18f;
-                    item.transform.localScale = new Vector3(tileSize * 1.85f, 0.16f, tileSize * 1.85f);
-                    SetMaterial(item, TerrainMaterial(tile.terrain));
+                        tile.q - map.centerQ, tile.r - map.centerR, tileSize) + Vector3.down * 0.12f;
+                    item.transform.localScale = new Vector3(tileSize, 1f, tileSize);
+                    item.AddComponent<MeshFilter>().sharedMesh = GetHexMesh();
+                    item.AddComponent<MeshRenderer>().sharedMaterial = TerrainMaterial(tile.terrain);
                 }
             }
 
@@ -80,6 +82,52 @@ namespace RealmsOfAether.Client.World
                     RenderObject(worldObject, map.centerQ, map.centerR);
                 }
             }
+        }
+
+        private static Mesh GetHexMesh()
+        {
+            if (sharedHexMesh != null) return sharedHexMesh;
+
+            var mesh = new Mesh { name = "Runtime Pointy Top Hex Tile" };
+            var vertices = new Vector3[14];
+            const float radius = 1f;
+            const float halfHeight = 0.035f;
+            for (var i = 0; i < 6; i++)
+            {
+                var angle = Mathf.Deg2Rad * (30f + i * 60f);
+                var x = Mathf.Cos(angle) * radius;
+                var z = Mathf.Sin(angle) * radius;
+                vertices[i] = new Vector3(x, halfHeight, z);
+                vertices[i + 6] = new Vector3(x, -halfHeight, z);
+            }
+            vertices[12] = new Vector3(0f, halfHeight, 0f);
+            vertices[13] = new Vector3(0f, -halfHeight, 0f);
+
+            var triangles = new int[72];
+            var index = 0;
+            for (var i = 0; i < 6; i++)
+            {
+                var next = (i + 1) % 6;
+                triangles[index++] = 12;
+                triangles[index++] = next;
+                triangles[index++] = i;
+                triangles[index++] = 13;
+                triangles[index++] = i + 6;
+                triangles[index++] = next + 6;
+                triangles[index++] = i;
+                triangles[index++] = i + 6;
+                triangles[index++] = next + 6;
+                triangles[index++] = i;
+                triangles[index++] = next + 6;
+                triangles[index++] = next;
+            }
+
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            sharedHexMesh = mesh;
+            return sharedHexMesh;
         }
 
         private void RenderObject(WorldMapObjectDto worldObject, int centerQ, int centerR)
