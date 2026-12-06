@@ -296,7 +296,7 @@ Not done:
 
 ### Priority 0 — reconcile and harden current vertical slice
 1. Inspect latest main and run CI.
-2. Review migrations 0001–0017 against actual service SQL, especially troop inventory/wounded columns, resource ledger constraints, world object uniqueness and character deletion semantics.
+2. Review migrations 0001–0018 against actual service SQL, especially troop inventory/wounded columns, resource ledger constraints, world object uniqueness and character deletion semantics.
 3. Add PostgreSQL integration tests executing real commands:
    - create account/character;
    - create March formation and allocations;
