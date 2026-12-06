@@ -13,6 +13,7 @@ namespace RealmsOfAether.Client
         [SerializeField] private AccountApiClient accountApi;
         [SerializeField] private WorldMapApiClient worldApi;
         [SerializeField] private CastleApiClient castleApi;
+        [SerializeField] private ImmortalApiClient immortalApi;
         [SerializeField] private WorldMapRuntimeRenderer worldRenderer;
 
         private string apiBaseUrl = "https://localhost:5001";
@@ -27,6 +28,8 @@ namespace RealmsOfAether.Client
         private Vector2 hudScroll;
         private Vector2 castleScroll;
         private Vector2 worldScroll;
+        private Vector2 immortalScroll;
+        private ImmortalRosterEntryDto[] immortalRoster = new ImmortalRosterEntryDto[0];
         private WorldMapObjectDto[] worldObjects = new WorldMapObjectDto[0];
         private MarchOverviewDto[] marches = new MarchOverviewDto[0];
         private string selectedTargetId = "";
@@ -39,6 +42,7 @@ namespace RealmsOfAether.Client
             if (accountApi == null) accountApi = GetComponent<AccountApiClient>();
             if (worldApi == null) worldApi = GetComponent<WorldMapApiClient>();
             if (castleApi == null) castleApi = GetComponent<CastleApiClient>();
+            if (immortalApi == null) immortalApi = GetComponent<ImmortalApiClient>();
             if (worldRenderer == null) worldRenderer = GetComponent<WorldMapRuntimeRenderer>();
         }
 
@@ -57,6 +61,12 @@ namespace RealmsOfAether.Client
                 castleApi.CastleLoaded += OnCastleLoaded;
                 castleApi.UpgradeStarted += OnUpgradeStarted;
                 castleApi.RequestFailed += OnRequestFailed;
+            }
+            if (immortalApi != null)
+            {
+                immortalApi.RosterLoaded += OnImmortalRosterLoaded;
+                immortalApi.SkillUpgradeCompleted += OnImmortalSkillUpgradeCompleted;
+                immortalApi.RequestFailed += OnRequestFailed;
             }
             if (worldApi != null)
             {
@@ -85,6 +95,12 @@ namespace RealmsOfAether.Client
                 castleApi.CastleLoaded -= OnCastleLoaded;
                 castleApi.UpgradeStarted -= OnUpgradeStarted;
                 castleApi.RequestFailed -= OnRequestFailed;
+            }
+            if (immortalApi != null)
+            {
+                immortalApi.RosterLoaded -= OnImmortalRosterLoaded;
+                immortalApi.SkillUpgradeCompleted -= OnImmortalSkillUpgradeCompleted;
+                immortalApi.RequestFailed -= OnRequestFailed;
             }
             if (worldApi != null)
             {
@@ -201,6 +217,44 @@ namespace RealmsOfAether.Client
                     GUILayout.EndScrollView();
                     if (castleState.construction != null)
                         GUILayout.Label("Active construction queues: " + castleState.construction.Length + " / 3");
+                }
+
+                GUILayout.Space(6f);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("IMMORTALS", GUILayout.Width(250f));
+                if (GUILayout.Button("Load roster")) immortalApi?.LoadRoster();
+                GUILayout.EndHorizontal();
+                if (immortalRoster.Length > 0)
+                {
+                    immortalScroll = GUILayout.BeginScrollView(immortalScroll, GUILayout.Height(190f));
+                    for (var i = 0; i < immortalRoster.Length; i++)
+                    {
+                        var immortal = immortalRoster[i];
+                        if (immortal == null) continue;
+                        GUILayout.Label(immortal.name + " • " + immortal.role + " • Lv." + immortal.level
+                            + " • " + immortal.rarity + " • " + immortal.element);
+                        GUILayout.Label("ATK " + immortal.attack + "  DEF " + immortal.defense
+                            + "  HP " + immortal.health + "  Stars " + immortal.stars
+                            + "  XP " + immortal.experience);
+                        if (immortal.skills != null)
+                        {
+                            for (var skillIndex = 0; skillIndex < immortal.skills.Length; skillIndex++)
+                            {
+                                var skill = immortal.skills[skillIndex];
+                                if (skill == null) continue;
+                                GUILayout.BeginHorizontal();
+                                GUILayout.Label(skill.name + " • Lv." + skill.level + "/" + skill.maxLevel,
+                                    GUILayout.MinWidth(245f));
+                                GUI.enabled = skill.level < skill.maxLevel
+                                    && immortal.level >= skill.unlockImmortalLevel;
+                                if (GUILayout.Button("Upgrade", GUILayout.Width(90f)))
+                                    immortalApi?.UpgradeSkill(immortal.id, skill.id, Guid.NewGuid().ToString("N"));
+                                GUI.enabled = true;
+                                GUILayout.EndHorizontal();
+                            }
+                        }
+                    }
+                    GUILayout.EndScrollView();
                 }
             }
 
@@ -339,6 +393,21 @@ namespace RealmsOfAether.Client
             if (character == null) return;
             message = "Character created: " + character.nickname;
             accountApi.SelectCharacter(character.id);
+        }
+
+        private void OnImmortalRosterLoaded(ImmortalRosterEntryDto[] value)
+        {
+            immortalRoster = value ?? new ImmortalRosterEntryDto[0];
+            message = "Loaded " + immortalRoster.Length + " Immortal(s).";
+        }
+
+        private void OnImmortalSkillUpgradeCompleted(ImmortalSkillUpgradeResultDto value)
+        {
+            if (value == null) return;
+            message = "Immortal skill upgraded to level " + value.newLevel
+                + " for " + value.goldCost + " Gold.";
+            immortalApi?.LoadRoster();
+            castleApi?.LoadCastle();
         }
 
         private void OnWorldMapLoaded(WorldMapResponseDto value)
