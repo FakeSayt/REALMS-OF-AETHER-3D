@@ -26,9 +26,9 @@ If conversation history is lost, do not reconstruct the plan from chat. Start wi
 
 ## Current development status
 
-Backend source and PostgreSQL migrations through 0018 exist. GitHub Actions run 47650225485 (commit eb552f7c) passed migrations 0001–0018, the character initialization smoke test, Release build and 41 tests including PostgreSQL March and PvE battle integration tests. The CI database is disposable PostgreSQL 17 only.
+Backend source and PostgreSQL migrations 0001–0022 exist. GitHub Actions run [47659405887](https://github.com/FakeSayt/REALMS-OF-AETHER-3D/actions/runs/47659405887) passed migrations 0001–0022, the Release build and all 48 tests against disposable PostgreSQL 17.
 
-Unity scripts and scene generators are committed, but Unity Editor import, scene generation, end-to-end API connection and Windows build have not been verified. No production database, public game server, player website or admin website is deployed.
+Unity scripts, scene generator, local database/API startup helper and Windows x86_64 build helper are committed. Unity Editor import, scene generation, end-to-end API connection and Windows build have not yet been verified; no executable is available yet. See [Local Playtest Guide](docs/PLAYTEST_GUIDE.md) and [scripts README](scripts/README.md). No production database, public game server, player website or admin website is deployed.
 
 ## Payment notice
 
