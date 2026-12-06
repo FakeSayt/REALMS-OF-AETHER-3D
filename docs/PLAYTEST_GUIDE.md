@@ -174,6 +174,11 @@ The backend controls travel arrival using database time. A client cannot skip th
 - In-game world chat is available from the Unity development HUD. `/help` lists commands; `/announce <message>` is restricted to owner, administrator and event_manager.
 - This is a partial development console. Do not treat it as a complete admin dashboard or expose the development API publicly.
 
+
+- Owner/administrator can grant resources, starter/custom items, troops and set Castle level from the admin console. Resource, item and troop grants require a character ID, reason and unique idempotency key; grants are recorded in transaction ledgers and admin audit.
+- Troop grants add units to the character's unassigned inventory reserve. They do not automatically add units to a March or garrison.
+- Item definitions and inventory are persisted, but using/consuming speedups, shields, teleport scrolls and other items is not implemented yet.
+
 ## Known limitations
 
 - The Unity project has not yet been imported, compiled, or played in Unity Editor in this environment. A source-level audit replaced generic JSON array wrappers with concrete serializable DTOs, but this fix still needs runtime verification in Unity.
