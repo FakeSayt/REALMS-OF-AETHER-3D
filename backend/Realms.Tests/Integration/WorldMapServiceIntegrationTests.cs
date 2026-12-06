@@ -213,6 +213,9 @@ public sealed class WorldMapServiceIntegrationTests
         await admin.GrantTroopsAsync(accountId, characterId, "infantry_t1", 1000,
             $"integration-allocation-fund-{runKey}", "Fund allocation integration test");
 
+        var army = await admin.GetCharacterTroopInventoryAsync(characterId);
+        Assert.Contains(army, x => x.TroopId == "infantry_t1" && x.HealthyQuantity == 1000 && x.AvailableQuantity == 1000);
+
         Guid marchId, garrisonId;
         await using (var connection = await dataSource.OpenConnectionAsync())
         {
@@ -231,6 +234,10 @@ public sealed class WorldMapServiceIntegrationTests
             garrisonId = (Guid)(await garrison.ExecuteScalarAsync()
                 ?? throw new InvalidOperationException("Starter garrison missing."));
         }
+
+        var targets = await admin.GetCharacterTroopAssignmentTargetsAsync(characterId);
+        Assert.Contains(targets, x => x.Id == marchId && x.AssignmentType == "march" && x.IsAvailable);
+        Assert.Contains(targets, x => x.Id == garrisonId && x.AssignmentType == "garrison" && x.IsAvailable);
 
         var key = $"integration-admin-allocation-{runKey}";
         var first = await admin.SetTroopAllocationAsync(accountId, characterId, "infantry_t1",
