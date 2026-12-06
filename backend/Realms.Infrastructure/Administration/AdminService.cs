@@ -1187,6 +1187,9 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var realmLifecycleLock = new NpgsqlCommand(
+            "SELECT pg_advisory_xact_lock(731904222);", connection, transaction))
+            await realmLifecycleLock.ExecuteNonQueryAsync(ct);
         string currentStatus, slug, name;
         DateTimeOffset createdAt;
         int activeCharacters;
