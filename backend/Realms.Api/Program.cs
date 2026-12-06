@@ -1066,6 +1066,72 @@ adminRoutes.MapGet("/analytics/overview", async (HttpContext context, AdminServi
     return Results.Ok(await admins.GetAnalyticsSnapshotAsync(ct));
 });
 
+
+adminRoutes.MapGet("/events", async (HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "event_manager", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Results.Ok(await admins.GetGameEventsAsync(ct));
+});
+
+adminRoutes.MapPost("/events", async (AdminCreateGameEventRequest request, HttpContext context,
+    AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "event_manager", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Created("/api/v1/admin/events", await admins.CreateGameEventAsync(actor.AccountId,
+            request.Slug, request.DisplayName, request.Description, request.EventType,
+            request.StartsAt, request.EndsAt, request.Reason, ct));
+    }
+    catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+    {
+        return Results.Conflict(new { error = "event_slug_exists" });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_event", message = ex.Message });
+    }
+});
+
+adminRoutes.MapPost("/events/{eventId:guid}/status", async (Guid eventId,
+    AdminUpdateGameEventRequest request, HttpContext context, AdminService admins, CancellationToken ct) =>
+{
+    var actor = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (actor is null) return Results.Unauthorized();
+    if (!await admins.HasRoleAsync(actor.AccountId, "owner", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "administrator", ct)
+        && !await admins.HasRoleAsync(actor.AccountId, "event_manager", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        return Results.Ok(await admins.UpdateGameEventAsync(actor.AccountId, eventId,
+            request.Status, request.StartsAt, request.EndsAt, request.Reason, ct));
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new { error = "event_not_found" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = "event_transition_rejected", message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = "invalid_event_update", message = ex.Message });
+    }
+});
+
+
 adminRoutes.MapGet("/audit", async (int? limit, HttpContext context, AdminService admins, CancellationToken ct) =>
 {
     var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
@@ -1152,3 +1218,8 @@ internal sealed record AdminGrantImmortalRequest(string DefinitionId, string Ide
 
 internal sealed record AdminCreateRealmRequest(string Slug, string DisplayName, string Reason);
 internal sealed record AdminSetRealmStatusRequest(string Status, string Reason);
+
+internal sealed record AdminCreateGameEventRequest(string Slug, string DisplayName, string Description,
+    string EventType, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason);
+internal sealed record AdminUpdateGameEventRequest(string Status, DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt, string Reason);
