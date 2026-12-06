@@ -65,6 +65,15 @@ namespace RealmsOfAether.Client.World
     }
 
     [Serializable]
+    internal sealed class ResolvePvpPayload
+    {
+        public string attackerMarchId;
+        public string defenderCharacterId;
+        public string defenderMarchId;
+        public string idempotencyKey;
+    }
+
+    [Serializable]
     internal sealed class ResolveMonsterPayload
     {
         public string attackerMarchId;
@@ -126,6 +135,24 @@ namespace RealmsOfAether.Client.World
                 + "/world/marches/" + Uri.EscapeDataString(marchId) + "/dispatch";
             StartCoroutine(Send("POST", path, json,
                 response => JourneyUpdated?.Invoke(JsonUtility.FromJson<MarchJourneyResponseDto>(response))));
+        }
+
+        public void ResolvePvpBattle(string attackerMarchId, string defenderCharacterId,
+            string defenderMarchId, string idempotencyKey)
+        {
+            if (!IsConfigured()) return;
+            var payload = new ResolvePvpPayload
+            {
+                attackerMarchId = attackerMarchId,
+                defenderCharacterId = defenderCharacterId,
+                defenderMarchId = defenderMarchId,
+                idempotencyKey = idempotencyKey
+            };
+            var json = JsonUtility.ToJson(payload);
+            var path = "/api/v1/characters/" + Uri.EscapeDataString(characterId)
+                + "/battles/resolve";
+            StartCoroutine(Send("POST", path, json,
+                response => BattleResolved?.Invoke(JsonUtility.FromJson<BattleReportResponseDto>(response))));
         }
 
         public void ResolveMonster(string marchId, string monsterObjectId, string idempotencyKey)
