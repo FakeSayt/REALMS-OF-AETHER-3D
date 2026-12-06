@@ -224,7 +224,7 @@ namespace RealmsOfAether.Client
         {
             castleState = value;
             if (castleState != null)
-                message = "Castle state loaded. " + castleState.buildings.Length + " buildings.";
+                message = "Castle state loaded. " + (castleState.buildings == null ? 0 : castleState.buildings.Length) + " buildings.";
         }
 
         private void OnUpgradeStarted(BuildingUpgradeDto value)
