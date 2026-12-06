@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: realms-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: realms
+      POSTGRES_USER: realms_dev
+      POSTGRES_PASSWORD: realms_dev_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - realms_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U realms_dev -d realms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  realms_postgres_data:
