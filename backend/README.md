@@ -116,7 +116,7 @@ Migration 0013 adds the result snapshots and application ledger. This currently 
 
 ## World map and March travel
 
-Migration 0014 adds axial hex tiles, realm world objects, per-character castle coordinates, and a persistent journey ledger. New characters spawn near the initial world content; existing characters are backfilled with a castle location. The initial realm includes neutral monsters, resource nodes, and ruins.
+Migrations 0014 and 0016 add axial hex tiles, realm world objects, per-character castle coordinates, and a persistent journey ledger. Every character castle receives a radius-20 local hex region with nearby monsters, resource nodes, and ruins; existing characters are backfilled too.
 
 Authenticated API routes:
 - `GET /api/v1/characters/{characterId}/world?radius=12` — map tiles and visible objects around the castle (radius 1–20).
