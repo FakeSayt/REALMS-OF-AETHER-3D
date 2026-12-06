@@ -32,6 +32,7 @@ namespace RealmsOfAether.Editor
 
             var hexMesh = GetOrCreateHexMesh();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var previewRoot = new GameObject("Offline Preview Map");
 
             for (var q = -8; q <= 8; q++)
             {
@@ -39,16 +40,16 @@ namespace RealmsOfAether.Editor
                 {
                     if (HexWorldLayout.Distance(0, 0, q, r) > 8) continue;
                     var terrain = TerrainFor(q, r, plains, forest, mountain, water);
-                    CreateHexTile(hexMesh, terrain, q, r);
+                    CreateHexTile(hexMesh, terrain, q, r, previewRoot.transform);
                 }
             }
 
-            CreateCastle(stone, roof);
-            CreateMarker("Shadow Wolf Pack • Lv.1", 3, 2, monster, PrimitiveType.Capsule, 1.15f);
-            CreateMarker("Fire Golem • Lv.3", -4, 3, monster, PrimitiveType.Capsule, 1.35f);
-            CreateMarker("Food Grove", 2, -3, resource, PrimitiveType.Cylinder, 0.9f);
-            CreateMarker("Ancient Sawmill", -5, -2, resource, PrimitiveType.Cylinder, 0.9f);
-            CreateMarker("Forgotten Ruins", -8, 6, ruin, PrimitiveType.Cube, 1.15f);
+            CreateCastle(stone, roof, previewRoot.transform);
+            CreateMarker("Shadow Wolf Pack • Lv.1", 3, 2, monster, PrimitiveType.Capsule, 1.15f, previewRoot.transform);
+            CreateMarker("Fire Golem • Lv.3", -4, 3, monster, PrimitiveType.Capsule, 1.35f, previewRoot.transform);
+            CreateMarker("Food Grove", 2, -3, resource, PrimitiveType.Cylinder, 0.9f, previewRoot.transform);
+            CreateMarker("Ancient Sawmill", -5, -2, resource, PrimitiveType.Cylinder, 0.9f, previewRoot.transform);
+            CreateMarker("Forgotten Ruins", -8, 6, ruin, PrimitiveType.Cube, 1.15f, previewRoot.transform);
 
             var lightObject = new GameObject("World Sun");
             var light = lightObject.AddComponent<Light>();
@@ -82,6 +83,7 @@ namespace RealmsOfAether.Editor
             var accountHud = hud.AddComponent<AccountPrototypeHud>();
 
             SetReference(serverRenderer, "apiClient", worldApi);
+            SetReference(serverRenderer, "previewRoot", previewRoot.transform);
             SetReference(serverRenderer, "plainsMaterial", plains);
             SetReference(serverRenderer, "forestMaterial", forest);
             SetReference(serverRenderer, "mountainMaterial", mountain);
@@ -118,9 +120,10 @@ namespace RealmsOfAether.Editor
             return plains;
         }
 
-        private static void CreateHexTile(Mesh mesh, Material material, int q, int r)
+        private static void CreateHexTile(Mesh mesh, Material material, int q, int r, Transform parent)
         {
             var tile = new GameObject("Hex " + q + "," + r);
+            tile.transform.SetParent(parent, true);
             tile.transform.position = HexWorldLayout.AxialToWorld(q, r);
             tile.transform.position += Vector3.down * 0.18f;
             var filter = tile.AddComponent<MeshFilter>();
@@ -129,34 +132,36 @@ namespace RealmsOfAether.Editor
             renderer.sharedMaterial = material;
         }
 
-        private static void CreateCastle(Material stone, Material roof)
+        private static void CreateCastle(Material stone, Material roof, Transform parent)
         {
             var position = HexWorldLayout.AxialToWorld(0, 0);
             CreatePrimitive("Player Castle Keep", PrimitiveType.Cube,
-                position + new Vector3(0f, 1.5f, 0f), new Vector3(3.2f, 3f, 3.2f), stone);
+                position + new Vector3(0f, 1.5f, 0f), new Vector3(3.2f, 3f, 3.2f), stone, parent);
             CreatePrimitive("Player Castle Tower", PrimitiveType.Cylinder,
-                position + new Vector3(0f, 3.7f, 0f), new Vector3(1.05f, 2.2f, 1.05f), stone);
+                position + new Vector3(0f, 3.7f, 0f), new Vector3(1.05f, 2.2f, 1.05f), stone, parent);
             CreatePrimitive("Player Castle Roof", PrimitiveType.Cylinder,
-                position + new Vector3(0f, 4.9f, 0f), new Vector3(1.45f, 0.65f, 1.45f), roof);
+                position + new Vector3(0f, 4.9f, 0f), new Vector3(1.45f, 0.65f, 1.45f), roof, parent);
             CreatePrimitive("Castle Flag", PrimitiveType.Cube,
-                position + new Vector3(0f, 5.85f, 0f), new Vector3(0.12f, 1.5f, 0.12f), roof);
+                position + new Vector3(0f, 5.85f, 0f), new Vector3(0.12f, 1.5f, 0.12f), roof, parent);
         }
 
         private static void CreateMarker(string label, int q, int r,
-            Material material, PrimitiveType primitive, float scale)
+            Material material, PrimitiveType primitive, float scale, Transform parent)
         {
             var marker = GameObject.CreatePrimitive(primitive);
             marker.name = label;
+            marker.transform.SetParent(parent, true);
             marker.transform.position = HexWorldLayout.AxialToWorld(q, r) + Vector3.up * (scale * 0.55f);
             marker.transform.localScale = new Vector3(scale, scale, scale);
             marker.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private static GameObject CreatePrimitive(string name, PrimitiveType type,
-            Vector3 position, Vector3 scale, Material material)
+            Vector3 position, Vector3 scale, Material material, Transform parent)
         {
             var item = GameObject.CreatePrimitive(type);
             item.name = name;
+            item.transform.SetParent(parent, true);
             item.transform.position = position;
             item.transform.localScale = scale;
             item.GetComponent<Renderer>().sharedMaterial = material;
