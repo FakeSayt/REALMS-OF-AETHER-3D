@@ -66,6 +66,32 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.Equal(1, await CountImmortalSkillUpgradeLedgerEntriesAsync(dataSource, characterId, key));
     }
 
+    private static async Task<int> CountImmortalExperienceAwardsAsync(
+        NpgsqlDataSource dataSource, Guid reportId, Guid characterId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM immortal_experience_ledger
+             WHERE battle_report_id = @report_id AND character_id = @character_id;
+            """, connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        command.Parameters.AddWithValue("character_id", characterId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<long> SumImmortalExperienceAwardsAsync(
+        NpgsqlDataSource dataSource, Guid reportId, Guid characterId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT COALESCE(sum(amount), 0) FROM immortal_experience_ledger
+             WHERE battle_report_id = @report_id AND character_id = @character_id;
+            """, connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        command.Parameters.AddWithValue("character_id", characterId);
+        return Convert.ToInt64(await command.ExecuteScalarAsync());
+    }
+
     private static async Task<int> ReadImmortalSkillLevelAsync(
         NpgsqlDataSource dataSource, Guid characterId, Guid immortalId, string skillId)
     {
@@ -286,6 +312,10 @@ public sealed class WorldMapServiceIntegrationTests
             Assert.Equal(3, await CountMonsterRewardLedgerEntriesAsync(dataSource, reportId));
         else
             Assert.Equal(0, await CountMonsterRewardLedgerEntriesAsync(dataSource, reportId));
+
+        Assert.Equal(5, await CountImmortalExperienceAwardsAsync(dataSource, reportId, characterId));
+        Assert.Equal(winner == "attacker" ? 375 : 250,
+            await SumImmortalExperienceAwardsAsync(dataSource, reportId, characterId));
     }
 
     [Fact]
