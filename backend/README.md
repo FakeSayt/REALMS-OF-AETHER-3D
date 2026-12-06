@@ -64,12 +64,12 @@ dotnet test backend/REALMS-OF-AETHER.sln --no-build
 dotnet run --project backend/Realms.Api/Realms.Api.csproj
 ```
 
-The API exposes `/health` (process liveness), `/health/ready` (PostgreSQL readiness), `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and `GET /api/v1/account/me`.
+The API exposes `/health` (process liveness), `/health/ready` (PostgreSQL readiness), `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and `GET /api/v1/account/me`. Public realm discovery is available at `GET /api/v1/realms`; authenticated character routes are `GET /api/v1/characters`, `POST /api/v1/characters`, and `POST /api/v1/characters/{characterId}/select`.
 
 Register/login requests use JSON with `email` and `password`. Passwords must be 12–256 characters. Successful responses return a 14-day bearer access token. Send it as `Authorization: Bearer <token>` to access the account endpoint.
 
-The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of each random session token. The raw token is returned only once to the client. Sessions expire after 14 days and can be revoked through logout. Registration and login are rate-limited to 10 requests per minute per source IP. Email verification and password reset are not implemented yet.
+The server stores an ASP.NET Core Identity password hash and a SHA-256 hash of each random session token. The raw token is returned only once to the client. Sessions expire after 14 days and can be revoked through logout. Registration and login are rate-limited to 10 requests per minute per source IP. Email verification, password reset, and account recovery are not implemented yet. Character creation is limited to 3 active characters per account per realm and automatically selects the newly created character.
 
 ## Current scope and limitations
 
-PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations and API have not yet been executed or tested in a live development environment. Google/Steam sign-in, email verification, password reset, rate limiting, session revocation, character endpoints, and Unity connectivity remain future work.
+PostgreSQL persistence and email/password authentication are now wired into the API source. The database migrations and API have not yet been executed or tested in a live development environment. Google/Steam sign-in, email verification, password reset, and Unity connectivity remain future work. The character endpoints and authentication hardening are implemented in source, but need database-backed integration testing.
