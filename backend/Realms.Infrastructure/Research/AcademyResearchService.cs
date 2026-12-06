@@ -121,6 +121,15 @@ public sealed class AcademyResearchService(NpgsqlDataSource dataSource)
             durationSeconds = reader.GetInt32(10);
         }
 
+        await using (var queueCheck = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM research_queue WHERE character_id = @character_id);",
+            connection, transaction))
+        {
+            queueCheck.Parameters.AddWithValue("character_id", characterId);
+            if ((bool)(await queueCheck.ExecuteScalarAsync(cancellationToken) ?? false))
+                throw new ResearchRequestException("research_queue_full", "Akademia ma już aktywne badanie.");
+        }
+
         var academyLevel = await ReadAcademyLevelAsync(connection, transaction, characterId, cancellationToken);
         if (academyLevel < academyRequired)
             throw new ResearchRequestException("academy_requirement", $"Akademia musi mieć poziom {academyRequired}.");
