@@ -401,6 +401,16 @@ hospitalRoutes.MapPost("/heal", async (
 
 var worldRoutes = app.MapGroup("/api/v1/characters/{characterId:guid}/world").WithTags("World Map and Marches");
 
+worldRoutes.MapGet("/marches", async (
+    Guid characterId, HttpContext context, WorldMapService world,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null) return Results.Unauthorized();
+    var marches = await world.GetMarchesAsync(account.AccountId, characterId, cancellationToken);
+    return marches is null ? Results.NotFound(new { error = "character_not_found" }) : Results.Ok(marches);
+});
+
 worldRoutes.MapGet("/", async (
     Guid characterId, HttpContext context, WorldMapService world,
     int? radius, CancellationToken cancellationToken) =>
