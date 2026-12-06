@@ -146,6 +146,61 @@ public sealed class WorldMapServiceIntegrationTests
             ?? throw new InvalidOperationException("Character troop row is missing."));
     }
 
+
+    [Fact]
+    public async Task AdminCanEditImmortalAndDragonProgressWithAudit()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, _, _) = await CreateCharacterAsync(dataSource);
+        var service = new AdminService(dataSource);
+        var immortals = await service.GetCharacterImmortalsAsync(characterId);
+        Assert.NotNull(immortals);
+        Assert.NotEmpty(immortals!);
+        var immortal = immortals![0];
+
+        var updatedImmortal = await service.SetImmortalProgressAsync(accountId, characterId,
+            immortal.Id, 12, 3, 1234, "Integration test Immortal progression");
+        Assert.Equal((short)12, updatedImmortal.Level);
+        Assert.Equal((short)3, updatedImmortal.Stars);
+        Assert.Equal(1234L, updatedImmortal.Experience);
+
+        Guid dragonId;
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO character_dragons(character_id, dragon_definition_id, level, stars, experience)
+            VALUES (@character_id, 'ignar', 1, 1, 0)
+            RETURNING id;
+            """, connection))
+        {
+            insert.Parameters.AddWithValue("character_id", characterId);
+            dragonId = (Guid)(await insert.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Dragon insert returned no ID."));
+        }
+
+        var dragons = await service.GetCharacterDragonsAsync(characterId);
+        Assert.NotNull(dragons);
+        Assert.Contains(dragons!, x => x.Id == dragonId);
+        var updatedDragon = await service.SetDragonProgressAsync(accountId, characterId,
+            dragonId, 15, 4, 2345, "Integration test Dragon progression");
+        Assert.Equal((short)15, updatedDragon.Level);
+        Assert.Equal((short)4, updatedDragon.Stars);
+        Assert.Equal(2345L, updatedDragon.Experience);
+
+        await using var verify = await dataSource.OpenConnectionAsync();
+        await using var audit = new NpgsqlCommand("""
+            SELECT count(*) FROM admin_audit_log
+             WHERE actor_account_id = @actor
+               AND action IN ('player.immortal_progress_changed','player.dragon_progress_changed')
+               AND target_type IN ('immortal','dragon');
+            """, verify);
+        audit.Parameters.AddWithValue("actor", accountId);
+        Assert.Equal(2, Convert.ToInt32(await audit.ExecuteScalarAsync()));
+    }
+
     [Fact]
     public async Task AdminCastleLevelOverrideKeepsCastleRowsConsistentAndRejectsUnsafeDowngrade()
     {
