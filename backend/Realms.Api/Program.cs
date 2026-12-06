@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 using Realms.Infrastructure;
 using Realms.Infrastructure.Authentication;
+using Realms.Infrastructure.Characters;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -132,9 +133,70 @@ app.MapGet("/api/v1/account/me", (HttpContext context) =>
 })
 .WithTags("Account");
 
+
+app.MapGet("/api/v1/realms", async (
+    CharacterService characters,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await characters.GetOpenRealmsAsync(cancellationToken)))
+.WithTags("Realms");
+
+var characterRoutes = app.MapGroup("/api/v1/characters").WithTags("Characters");
+
+characterRoutes.MapGet("/", async (
+    HttpContext context,
+    CharacterService characters,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null)
+        return Results.Unauthorized();
+
+    return Results.Ok(await characters.GetCharactersAsync(account.AccountId, cancellationToken));
+});
+
+characterRoutes.MapPost("/", async (
+    CreateCharacterRequest request,
+    HttpContext context,
+    CharacterService characters,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null)
+        return Results.Unauthorized();
+
+    try
+    {
+        var character = await characters.CreateCharacterAsync(
+            account.AccountId, request.RealmSlug, request.Nickname, cancellationToken);
+        return Results.Created($"/api/v1/characters/{character.Id}", character);
+    }
+    catch (CharacterRequestException exception)
+    {
+        return Results.BadRequest(new { error = exception.Code, message = exception.Message });
+    }
+});
+
+characterRoutes.MapPost("/{characterId:guid}/select", async (
+    Guid characterId,
+    HttpContext context,
+    CharacterService characters,
+    CancellationToken cancellationToken) =>
+{
+    var account = context.Items[typeof(AuthenticatedAccount)] as AuthenticatedAccount;
+    if (account is null)
+        return Results.Unauthorized();
+
+    var selected = await characters.SelectCharacterAsync(
+        account.AccountId, characterId, cancellationToken);
+    return selected
+        ? Results.NoContent()
+        : Results.NotFound(new { error = "character_not_found" });
+});
+
 app.Run();
 
 internal sealed record RegisterRequest(string Email, string Password);
+internal sealed record CreateCharacterRequest(string RealmSlug, string Nickname);
 internal sealed record LoginRequest(string Email, string Password);
 internal sealed record AuthResponse(
     Guid AccountId,
