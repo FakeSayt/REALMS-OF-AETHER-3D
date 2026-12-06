@@ -95,6 +95,72 @@ public sealed class WorldMapServiceIntegrationTests
     }
 
     [Fact]
+    public async Task ImmortalAttackSkillChangesTheServerBattleSnapshot()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, marchId, realmId) = await CreateCharacterAsync(dataSource);
+        Guid immortalId;
+        string skillId;
+        int baseAttack;
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            await using (var fund = new NpgsqlCommand("""
+                UPDATE character_resources SET amount = 10000
+                 WHERE character_id = @character_id AND resource_type = 'gold';
+                """, connection))
+            {
+                fund.Parameters.AddWithValue("character_id", characterId);
+                Assert.Equal(1, await fund.ExecuteNonQueryAsync());
+            }
+            await using var selection = new NpgsqlCommand("""
+                SELECT ci.id, skill.id, definition.base_attack
+                  FROM character_immortals ci
+                  JOIN immortal_definitions definition
+                    ON definition.id = ci.immortal_definition_id
+                  JOIN immortal_skill_definitions skill
+                    ON skill.role = definition.role AND skill.unlock_immortal_level <= ci.level
+                 WHERE ci.character_id = @character_id
+                   AND definition.id = 'darius'
+                   AND skill.effect_key = 'attack_pct'
+                 LIMIT 1;
+                """, connection);
+            selection.Parameters.AddWithValue("character_id", characterId);
+            await using var reader = await selection.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            immortalId = reader.GetGuid(0);
+            skillId = reader.GetString(1);
+            baseAttack = reader.GetInt32(2);
+        }
+
+        var upgrades = new ImmortalSkillUpgradeService(dataSource);
+        await upgrades.UpgradeSkillAsync(accountId, characterId, immortalId, skillId,
+            "integration-immortal-combat-skill-009");
+
+        var world = new WorldMapService(dataSource);
+        var monsterId = await FindActiveMonsterAsync(dataSource, realmId);
+        var journey = await world.DispatchAsync(accountId, characterId, marchId, monsterId,
+            "hunt", "integration-immortal-combat-dispatch-010");
+        await SetJourneyDueAsync(dataSource, journey.JourneyId);
+        Assert.Equal("at_target",
+            (await world.ProcessJourneyAsync(accountId, characterId, marchId))?.State);
+
+        var reports = new BattleReportService(dataSource);
+        var battles = new MarchBattleService(dataSource, reports, new BattleCasualtyService(dataSource));
+        var reportId = await battles.ResolveMonsterAsync(accountId, characterId, marchId, monsterId,
+            "integration-immortal-combat-report-011");
+        var detail = await reports.GetDetailAsync(accountId, characterId, reportId);
+        Assert.NotNull(detail);
+        var immortalSnapshot = detail.AttackerSnapshot.GetProperty("immortals")
+            .EnumerateArray()
+            .Single(unit => unit.GetProperty("id").GetString() == $"immortal:{immortalId}");
+        Assert.True(immortalSnapshot.GetProperty("attack").GetInt32() > baseAttack);
+    }
+
+    [Fact]
     public async Task ImmortalRosterReturnsOwnedImmortalsAndRoleSkills()
     {
         var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
