@@ -69,16 +69,39 @@ public sealed class ImmortalExperienceService(NpgsqlDataSource dataSource)
             if (await ledger.ExecuteScalarAsync(cancellationToken) is null)
                 continue;
 
+            short currentLevel;
+            long currentExperience;
+            await using (var state = new NpgsqlCommand("""
+                SELECT level, experience FROM character_immortals
+                 WHERE character_id = @character_id AND id = @immortal_id
+                 FOR UPDATE;
+                """, connection, transaction))
+            {
+                state.Parameters.AddWithValue("character_id", participant.CharacterId);
+                state.Parameters.AddWithValue("immortal_id", participant.ImmortalId);
+                await using var reader = await state.ExecuteReaderAsync(cancellationToken);
+                if (!await reader.ReadAsync(cancellationToken))
+                    throw new InvalidOperationException("Battle snapshot Immortal is no longer owned by its participant.");
+                currentLevel = reader.GetInt16(0);
+                currentExperience = reader.GetInt64(1);
+            }
+
+            var newExperience = checked(currentExperience + participant.Amount);
+            var newLevel = currentLevel;
+            while (newLevel < 100 && newExperience >= ExperienceRequiredForNextLevel(newLevel))
+                newLevel++;
+
             await using var update = new NpgsqlCommand("""
                 UPDATE character_immortals
-                   SET experience = experience + @amount
+                   SET experience = @experience, level = @level
                  WHERE character_id = @character_id AND id = @immortal_id;
                 """, connection, transaction);
-            update.Parameters.AddWithValue("amount", participant.Amount);
+            update.Parameters.AddWithValue("experience", newExperience);
+            update.Parameters.AddWithValue("level", newLevel);
             update.Parameters.AddWithValue("character_id", participant.CharacterId);
             update.Parameters.AddWithValue("immortal_id", participant.ImmortalId);
             if (await update.ExecuteNonQueryAsync(cancellationToken) != 1)
-                throw new InvalidOperationException("Battle snapshot Immortal is no longer owned by its participant.");
+                throw new InvalidOperationException("Immortal disappeared during experience progression.");
             awarded.Add(new ImmortalExperienceAward(
                 battleReportId, participant.CharacterId, participant.ImmortalId, participant.Amount));
         }
@@ -86,6 +109,10 @@ public sealed class ImmortalExperienceService(NpgsqlDataSource dataSource)
         await transaction.CommitAsync(cancellationToken);
         return awarded;
     }
+
+    // Total XP required to advance from the supplied level; provisional slow curve.
+    private static long ExperienceRequiredForNextLevel(short currentLevel) =>
+        checked(100L * currentLevel * currentLevel);
 
     private static void AddParticipants(
         string snapshot, Guid characterId, bool won,
