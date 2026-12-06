@@ -48,6 +48,10 @@ jobs:
             echo "Applying $migration"
             psql -h localhost -p 5432 -U realms_ci -d realms_ci -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Verify character initialization schema
+        env:
+          PGPASSWORD: realms_ci
+        run: psql -h localhost -p 5432 -U realms_ci -d realms_ci -v ON_ERROR_STOP=1 -f database/tests/0001_character_initialization_smoke.sql
       - name: Restore
         run: dotnet restore backend/REALMS-OF-AETHER.sln
       - name: Build
