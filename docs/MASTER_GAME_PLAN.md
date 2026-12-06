@@ -268,8 +268,8 @@ Status labels:
 - Basic travel uses 60 seconds/hex with minimum 15 seconds/hex in calculator; research/troop/terrain modifiers not wired.
 - Arrival processing is request-driven, not a background worker.
 - Unity map API/renderer/animator scripts are committed but not imported/tested in Unity Editor.
-- Unity AccountApiClient, in-memory GameSession and temporary AccountPrototypeHud are committed; the generated world-map scene wires the account API, world API, server map renderer and March animator. Still untested in Unity Editor.
-- CI run 47598387349, commit caed7dc2, succeeded: migrations 0001–0017, character smoke test, .NET restore, Release build and automated tests. Always check for a newer run.
+- Unity AccountApiClient, in-memory GameSession, CastleApiClient and temporary AccountPrototypeHud are committed; the generated world-map scene wires account login, castle state/upgrades, world API, server map renderer and March animator. Still untested in Unity Editor.
+- CI run 47645225324, commit 2f95b0b2, succeeded: migrations 0001–0018, expanded character initialization smoke test, .NET restore, Release build and automated tests. Always check for a newer run.
 
 ### 4.6 Unity client — PROTOTYPE; NOT TESTED IN UNITY
 Committed:
