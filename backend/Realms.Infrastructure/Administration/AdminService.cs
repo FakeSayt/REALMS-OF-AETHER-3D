@@ -53,8 +53,6 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
         var cleanReason = reason?.Trim() ?? string.Empty;
         if (cleanReason.Length is < 5 or > 500)
             throw new ArgumentException("A reason between 5 and 500 characters is required.", nameof(reason));
-        if (!grant && normalizedRole == "owner" && actorId == targetAccountId)
-            throw new InvalidOperationException("You cannot remove your own owner role.");
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -67,6 +65,21 @@ public sealed class AdminService(NpgsqlDataSource dataSource)
             exists.Parameters.AddWithValue("id", targetAccountId);
             if (!(bool)(await exists.ExecuteScalarAsync(ct) ?? false))
                 throw new KeyNotFoundException("Account not found.");
+        }
+
+        if (!grant)
+        {
+            await using var assigned = new NpgsqlCommand("""
+                SELECT EXISTS (SELECT 1 FROM account_admin_roles
+                 WHERE account_id = @account AND role = @role);
+                """, connection, transaction);
+            assigned.Parameters.AddWithValue("account", targetAccountId);
+            assigned.Parameters.AddWithValue("role", normalizedRole);
+            if (!(bool)(await assigned.ExecuteScalarAsync(ct) ?? false))
+            {
+                await transaction.CommitAsync(ct);
+                return false;
+            }
         }
 
         if (!grant && normalizedRole == "owner")
