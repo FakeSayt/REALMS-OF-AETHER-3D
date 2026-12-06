@@ -1,5 +1,6 @@
 using Npgsql;
 using Realms.Infrastructure.World;
+using Realms.Infrastructure.Military;
 using Xunit;
 
 namespace Realms.Tests.Integration;
@@ -56,6 +57,48 @@ public sealed class WorldMapServiceIntegrationTests
         Assert.NotNull(completed);
         Assert.Equal("completed", completed.State);
         Assert.Equal("idle", await ReadMarchStatusAsync(dataSource, marchId));
+    }
+
+    [Fact]
+    public async Task PvEMonsterBattlePersistsReportAndAppliesRewardsAtMostOnce()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REALMS_TEST_DATABASE");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return;
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var (accountId, characterId, marchId, realmId) = await CreateCharacterAsync(dataSource);
+        var monsterId = await FindActiveMonsterAsync(dataSource, realmId);
+        var world = new WorldMapService(dataSource);
+        var reports = new BattleReportService(dataSource);
+        var casualties = new BattleCasualtyService(dataSource);
+        var battles = new MarchBattleService(dataSource, reports, casualties);
+        const string key = "integration-pve-monster-battle-004";
+
+        var journey = await world.DispatchAsync(
+            accountId, characterId, marchId, monsterId, "hunt", "integration-pve-dispatch-004");
+        await SetJourneyDueAsync(dataSource, journey.JourneyId);
+        var arrived = await world.ProcessJourneyAsync(accountId, characterId, marchId);
+        Assert.NotNull(arrived);
+        Assert.Equal("at_target", arrived.State);
+
+        var reportId = await battles.ResolveMonsterAsync(
+            accountId, characterId, marchId, monsterId, key);
+        var retryReportId = await battles.ResolveMonsterAsync(
+            accountId, characterId, marchId, monsterId, key);
+
+        Assert.Equal(reportId, retryReportId);
+        Assert.Equal(1, await CountBattleReportsAsync(dataSource, characterId, key));
+        Assert.Equal(1, await CountCasualtyApplicationsAsync(dataSource, reportId, characterId));
+        Assert.Equal(1, await CountBattleReportDetailsAsync(dataSource, reportId));
+
+        var winner = await ReadBattleWinnerAsync(dataSource, reportId);
+        var rewardClaims = await CountMonsterRewardClaimsAsync(dataSource, reportId);
+        Assert.Equal(winner == "attacker" ? 1 : 0, rewardClaims);
+        if (winner == "attacker")
+            Assert.Equal(3, await CountMonsterRewardLedgerEntriesAsync(dataSource, reportId));
+        else
+            Assert.Equal(0, await CountMonsterRewardLedgerEntriesAsync(dataSource, reportId));
     }
 
     [Fact]
@@ -147,6 +190,92 @@ public sealed class WorldMapServiceIntegrationTests
         }
 
         return (accountId, characterId, marchId, realmId);
+    }
+
+    private static async Task<Guid> FindActiveMonsterAsync(
+        NpgsqlDataSource dataSource, Guid realmId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT id FROM world_objects
+             WHERE realm_id = @realm_id AND object_type = 'monster'
+               AND state = 'active'
+             ORDER BY id
+             LIMIT 1;
+            """, connection);
+        command.Parameters.AddWithValue("realm_id", realmId);
+        return (Guid)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("No active monster is seeded for the test realm."));
+    }
+
+    private static async Task<int> CountBattleReportsAsync(
+        NpgsqlDataSource dataSource, Guid characterId, string key)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM battle_reports
+             WHERE attacker_character_id = @character_id AND idempotency_key = @key;
+            """, connection);
+        command.Parameters.AddWithValue("character_id", characterId);
+        command.Parameters.AddWithValue("key", key);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<int> CountCasualtyApplicationsAsync(
+        NpgsqlDataSource dataSource, Guid reportId, Guid characterId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM battle_casualty_applications
+             WHERE report_id = @report_id AND character_id = @character_id;
+            """, connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        command.Parameters.AddWithValue("character_id", characterId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<int> CountBattleReportDetailsAsync(
+        NpgsqlDataSource dataSource, Guid reportId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM battle_reports WHERE id = @report_id AND jsonb_typeof(round_log) = 'array';",
+            connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<string> ReadBattleWinnerAsync(
+        NpgsqlDataSource dataSource, Guid reportId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT winner_side FROM battle_reports WHERE id = @report_id;", connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        return (string)(await command.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Battle report is missing."));
+    }
+
+    private static async Task<int> CountMonsterRewardClaimsAsync(
+        NpgsqlDataSource dataSource, Guid reportId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM monster_reward_claims WHERE report_id = @report_id;", connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<int> CountMonsterRewardLedgerEntriesAsync(
+        NpgsqlDataSource dataSource, Guid reportId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM resource_transactions
+             WHERE reference_id = @report_id AND reason = 'monster_defeat_reward';
+            """, connection);
+        command.Parameters.AddWithValue("report_id", reportId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 
     private static async Task<Guid> FindActiveResourceNodeAsync(
